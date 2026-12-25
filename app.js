@@ -674,11 +674,8 @@ const selItem=(S.selSlot>=0&&S.selSlot<4)?st.eqItems[S.selSlot]:null;
 const selDelta=(S.selSlot>=0&&S.selSlot<4&&selItem)?st.slotDelta[S.selSlot]:null;
 main.innerHTML=`
 <div class="build-bar">
-<div class="build-bar-name">
-<div class="lbl">Character Build</div>
-<div class="val">${esc(cb.name)}</div>
-</div>
-<button class="btn sm grn" id="cb-save">Save</button>
+<input type="text" id="cb-rename" class="build-name-in" value="${esc(cb.name)}" placeholder="Build name..." aria-label="Character build name">
+<button class="btn sm" id="cb-copy">Copy</button>
 <button class="btn sm" id="cb-load">Load (${S.charBuilds.length})</button>
 <button class="btn sm cyan" id="cb-new">New</button>
 </div>
@@ -816,11 +813,8 @@ const ib=getItemBuild();
 const st=calcItemBuildStats(ib);
 main.innerHTML=`
 <div class="build-bar">
-<div class="build-bar-name">
-<div class="lbl">Item Build</div>
-<div class="val">${esc(ib.name)}</div>
-</div>
-<button class="btn sm grn" id="ib-save">Save</button>
+<input type="text" id="ib-rename" class="build-name-in" value="${esc(ib.name)}" placeholder="Item build name..." aria-label="Item build name">
+<button class="btn sm" id="ib-copy">Copy</button>
 <button class="btn sm" id="ib-load">Load (${S.itemBuilds.length})</button>
 <button class="btn sm cyan" id="ib-new">New</button>
 </div>
@@ -833,11 +827,10 @@ ${itemIcon(ib.cat,'ev-ico')}
 <div class="muted">${ib.dim?'Carnage':'Normal'} R${ib.rank} · ${esc(ib.cat)} · Reinc #${ib.reinc} · ${st.mult.toFixed(2)}×</div>
 </div>
 </div>
-<button class="btn sm cyan" id="ib-select-item">Select Item</button>
-</div>
-<div style="display:flex;gap:6px;margin-top:7px">
-<input type="text" id="ib-rename" value="${esc(ib.name)}" placeholder="Item build name..." style="flex:1 1 auto;min-width:0">
+<div style="display:flex;gap:5px;flex:0 0 auto">
 <button class="btn sm gold" id="ib-reinc">Reincarnate</button>
+<button class="btn sm cyan" id="ib-select-item">Select</button>
+</div>
 </div>
 <div class="seg-grid">
 <div class="seg-item">
@@ -1192,7 +1185,12 @@ const cb=getCharBuild();cb.equipIds[+t.dataset.unequipSlot]=null;S.selSlot=-1;sa
 if(t.id==='cb-equip-ev'){S.equipTarget={type:'ev'};S.tab='e';S.page=1;render(true,true);return;}
 if(t.dataset.evRm!==undefined){const cb=getCharBuild();cb.ev.splice(+t.dataset.evRm,1);saveState();render();return;}
 if(t.dataset.evTog!==undefined){const cb=getCharBuild();const ev=cb.ev[+t.dataset.evTog];if(ev)ev.on=!ev.on;saveState();render();return;}
-if(t.id==='cb-save'){saveState();toast(`Saved "${getCharBuild().name}"`);return;}
+if(t.id==='cb-copy'){
+const cur=getCharBuild();
+const nb=JSON.parse(JSON.stringify(cur));
+nb.id='ch_'+uid();nb.name=cur.name+' Copy';
+S.charBuilds.unshift(nb);S.selCharId=nb.id;saveState();render(true);toast(`Copied "${cur.name}"`);return;
+}
 if(t.id==='cb-load'){S.modal={type:'loadChar'};renderModal();return;}
 if(t.id==='cb-new'){
 const nb=makeDefaultCharBuild({name:'Male Warrior #'+(S.charBuilds.length+1)});
@@ -1204,7 +1202,12 @@ if(t.id==='ib-select-item'){S.tab='i';S.page=1;render(true,true);return;}
 if(t.id==='ib-equip-prop'){S.equipTarget={type:'prop'};S.tab='p';S.page=1;render(true,true);return;}
 if(t.dataset.ibRmprop!==undefined){const ib=getItemBuild();ib.props.splice(+t.dataset.ibRmprop,1);saveState();render();return;}
 if(t.id==='ib-reinc'){loadData('i').then(()=>{S.modal={type:'reinc',step:'choose'};renderModal();});return;}
-if(t.id==='ib-save'){saveState();toast(`Saved "${getItemBuild().name}"`);return;}
+if(t.id==='ib-copy'){
+const cur=getItemBuild();
+const nb=JSON.parse(JSON.stringify(cur));
+nb.id='it_'+uid();nb.name=cur.name+' Copy';
+S.itemBuilds.unshift(nb);S.selItemId=nb.id;saveState();render(true);toast(`Copied "${cur.name}"`);return;
+}
 if(t.id==='ib-load'){S.modal={type:'loadItem'};renderModal();return;}
 if(t.id==='ib-new'){
 const nb=makeDefaultItemBuild({name:'Trapezohedron #'+(S.itemBuilds.length+1)});
@@ -1220,12 +1223,15 @@ render();
 }
 });
 $('#main').addEventListener('input',e=>{
-if(e.target.id==='ib-rename'){
+if(e.target.id==='cb-rename'){
+const cb=getCharBuild();
+cb.name=e.target.value||cb.unit;
+$('#tb-meta').textContent=cb.name;
+saveState();
+}else if(e.target.id==='ib-rename'){
 const ib=getItemBuild();
 ib.name=e.target.value||ib.baseName;
 $('#tb-meta').textContent=ib.name;
-const valEl=document.querySelector('.build-bar-name .val');
-if(valEl)valEl.textContent=ib.name;
 saveState();
 }
 });
