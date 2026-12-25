@@ -24,6 +24,40 @@ const x=((id%4)*33.3333).toFixed(4);
 const y=(Math.floor(id/4)*33.3333).toFixed(4);
 return `<i class="d7i ${cls}" style="background-position:${x}% ${y}%" aria-hidden="true"></i>`;
 }
+const IT_CATS=[
+[-1,'All'],[0,'Fist'],[1,'Sword'],[2,'Spear'],[3,'Bow'],
+[4,'Gun'],[5,'Axe'],[6,'Staff'],[7,'ATK MW'],[8,'INT MW'],
+[9,'Armor'],[10,'Belt'],[11,'Shoes'],[12,'Orb'],[13,'Glasses'],
+[14,'Muscle'],[15,'Emblem'],[16,'Consumable']
+];
+function itemCatId(catName){
+const c=(catName||'').toLowerCase();
+if(c.startsWith('fist'))return 0;
+if(c.startsWith('sword'))return 1;
+if(c.startsWith('spear'))return 2;
+if(c.startsWith('bow'))return 3;
+if(c.startsWith('gun'))return 4;
+if(c.startsWith('axe'))return 5;
+if(c.startsWith('staf')||c.startsWith('stav'))return 6;
+if(c.includes('physical')||c.includes('atk mw'))return 7;
+if(c.includes('magical')||c.includes('int mw'))return 8;
+if(c.startsWith('armor'))return 9;
+if(c.startsWith('belt'))return 10;
+if(c.startsWith('shoe'))return 11;
+if(c.startsWith('orb'))return 12;
+if(c.startsWith('glass'))return 13;
+if(c.startsWith('muscl'))return 14;
+if(c.startsWith('emblem'))return 15;
+return 16; // Food / Consumables / Bribes / Hands / Special
+}
+function itemIcon(idOrCat,cls=''){
+const id=typeof idOrCat==='number'?idOrCat:itemCatId(idOrCat);
+if(id===-1)return evIconSvg(0,cls);
+if(id>=16)return evIconSvg(13,cls); // Prinny Items icon for Consumables/Special
+const x=((id%4)*33.3333).toFixed(4);
+const y=(Math.floor(id/4)*33.3333).toFixed(4);
+return `<i class="d7i d7it ${cls}" style="background-position:${x}% ${y}%" aria-hidden="true"></i>`;
+}
 const TARGETS=[
 {id:'rak20',name:'Rakshasa Baal (20★)',def:99999999,defPow:100,res:50,wRes:25,dmgTaken:0,debuff:50,note:'D7 Complete Superboss · Applies -50% stat debuff on entry'},
 {id:'rak0', name:'Rakshasa Baal (0★)', def:65000000,defPow:50, res:25,wRes:0, dmgTaken:0,debuff:50,note:'D7 Complete Superboss (0★)'},
@@ -75,6 +109,7 @@ q:'',
 filterOpen:false,
 flt:'all',
 evCat:0, // 0=All, 1..15=Disgaea 7 icon categories
+itCat:-1, // -1=All, 0..16=Disgaea 7 item categories
 page:1,
 expanded:new Set(),
 b:{
@@ -359,6 +394,8 @@ h+='<div class="chip-row">'+flts.map(([k,l])=>`<button class="chip ${S.flt===k?'
 }
 if(S.sub==='e'){
 h+='<div class="ico-strip">'+EV_CATS.map(([id,lbl])=>`<button class="ic-btn ${S.evCat===id?'active':''}" data-ecat="${id}" title="${lbl}">${evIconSvg(id)}${S.evCat===id?`<span>${lbl}</span>`:''}</button>`).join('')+'</div>';
+}else if(S.sub==='i'){
+h+='<div class="ico-strip">'+IT_CATS.map(([id,lbl])=>`<button class="ic-btn ${S.itCat===id?'active':''}" data-icat="${id}" title="${lbl}">${itemIcon(id)}${S.itCat===id?`<span>${lbl}</span>`:''}</button>`).join('')+'</div>';
 }
 const subs=[['e','Evilities'],['i','Items'],['p','Properties'],['u','Units'],['f','Formulas']];
 h+='<div class="subtabs">'+subs.map(([k,l])=>`<button class="stab ${S.sub===k?'active':''}" data-sub="${k}">${l}</button>`).join('')+'</div>';
@@ -422,6 +459,7 @@ ${exp?`<div class="row-acts"><button class="btn pri sm" data-add-ev="${esc(r[0])
 }).join('')+'</div>'+renderPager(total);
 }else if(S.sub==='i'){
 rows=DB.i.filter(r=>{
+if(S.itCat>=0 && itemCatId(DB.cats[r[2]])!==S.itCat)return false;
 if(S.flt==='car'&&r[0]!==1)return false;
 if(S.flt==='nor'&&r[0]!==0)return false;
 if(S.flt==='r40'&&r[4]!==40)return false;
@@ -434,7 +472,8 @@ if(!(r[3].toLowerCase().includes(q)||cat.includes(q)||(r[6]&&r[6].toLowerCase().
 return true;
 });
 total=rows.length;
-meta.textContent=`${total} / ${DB.i.length} Items`;
+const itCatLbl=(IT_CATS.find(x=>x[0]===S.itCat)||[-1,'Items'])[1];
+meta.textContent=`${total} ${S.itCat>=0?itCatLbl:'Items'}`;
 const pages=Math.max(1,Math.ceil(total/PER_PAGE));
 if(S.page>pages)S.page=pages;
 const start=(S.page-1)*PER_PAGE;
@@ -445,7 +484,7 @@ const exp=S.expanded.has(id);
 const st=r[5]||[];
 const topSt=STATS.map((k,i)=>st[i]?`${k} ${fmtFull(st[i])}`:'').filter(Boolean).slice(0,4);
 return `<div class="card" data-exp="${esc(id)}">
-<div class="card-h"><div class="card-t">${esc(r[3])}</div><span class="b ${r[0]?'red':''} mono">${r[0]?'Carnage':'Normal'} R${r[4]}</span></div>
+<div class="card-h"><div class="ev-title-wrap">${itemIcon(DB.cats[r[2]],'ev-ico')}<div class="card-t">${esc(r[3])}</div></div><span class="b ${r[0]?'red':''} mono">${r[0]?'Carnage':'Normal'} R${r[4]}</span></div>
 <div class="badges"><span class="b">${esc(DB.cats[r[2]])}</span>${r[6]?`<span class="b gold">Innate: ${esc(r[6])}</span>`:''}</div>
 ${topSt.length?`<div class="src-line mono">${topSt.join(' · ')}</div>`:''}
 ${exp&&r[7]?`<div class="note">Location: ${esc(r[7])}</div>`:''}
@@ -578,8 +617,8 @@ ${S.b.targetId==='cust'?`<div class="ctrl-row"><label>Target DEF</label><input i
 <div class="card">
 <div class="sec-h"><h2>Equipment (${(r.eqMult*100).toFixed(0)}% Mult)</h2><span class="muted mono">+${fmt(r.eqAtk)} ATK</span></div>
 <div class="eq-grid">${S.b.equip.map((eq,i)=>`<button class="eq-slot ${S.b.selSlot===i?'sel':''}" data-slot="${i}">
-<div class="k">${eq.slot}</div><div class="v">${esc(eq.name)}</div>
-<div class="muted mono">${fmt(eq.atk)} ATK · ${eq.props.length} props</div>
+<div class="ev-title-wrap">${itemIcon(eq.cat||(i===0?'Sword':'Armor'),'ev-ico')}<div style="min-width:0"><div class="k">${eq.slot}</div><div class="v">${esc(eq.name)}</div></div></div>
+<div class="muted mono" style="margin-top:3px">${fmt(eq.atk)} ATK · ${eq.props.length} props</div>
 </button>`).join('')}</div>
 ${S.b.selSlot>=0?(()=>{
 const eq=S.b.equip[S.b.selSlot];
@@ -707,7 +746,7 @@ main.innerHTML=`${pick}
 <div class="two-col">
 <div class="card">
 <div class="card-h">
-<div><div class="card-t">${esc(it.name)}</div>
+<div><div class="ev-title-wrap">${itemIcon(it.cat||'Sword','ev-ico')}<div class="card-t">${esc(it.name)}</div></div>
 <div class="badges"><span class="b ${it.dim?'red':''}">${it.dim?'Carnage':'Normal'} R${it.rank}</span><span class="b gold">Reinc #${it.reincCount}</span><span class="b cyan">Mult ${st.totalMult.toFixed(2)}×</span></div>
 </div>
 <span class="b mono">${fmt(st.itemPts)} IP</span>
@@ -772,6 +811,7 @@ if(t.id==='q-clear'){S.q='';$('#q').value='';$('#q-clear').hidden=true;S.page=1;
 if(t.dataset.sub){S.sub=t.dataset.sub;S.flt='all';S.page=1;$('#main').scrollTop=0;render();return;}
 if(t.dataset.flt){S.flt=t.dataset.flt;S.page=1;$('#main').scrollTop=0;render();return;}
 if(t.dataset.ecat!==undefined){S.evCat=+t.dataset.ecat;S.page=1;$('#main').scrollTop=0;render();return;}
+if(t.dataset.icat!==undefined){S.itCat=+t.dataset.icat;S.page=1;$('#main').scrollTop=0;render();return;}
 if(t.dataset.pg!==undefined){S.page=Math.max(1,+t.dataset.pg);$('#main').scrollTop=0;render();return;}
 if(t.dataset.addEv){
 await loadData('e');
@@ -801,7 +841,7 @@ const st=found[5]||[];
 const base=STATS.map((_,i)=>st[i]||0);
 let fIdx=2,best=-1;
 for(let i=2;i<8;i++)if(base[i]>best){best=base[i];fIdx=i;}
-Object.assign(S.it,{name:found[3],dim:found[0],rank:found[4],base,focusIdx:fIdx,reincCount:0,inherited:[0,0,0,0,0,0,0,0],prevStat:null});
+Object.assign(S.it,{name:found[3],cat:DB.cats[found[2]],dim:found[0],rank:found[4],base,focusIdx:fIdx,reincCount:0,inherited:[0,0,0,0,0,0,0,0],prevStat:null});
 S.tab='item';saveState();render();toast('Loaded '+found[3]);
 }
 return;
@@ -813,7 +853,7 @@ const found=DB.i.find(x=>x[3]===t.dataset.eqItem&&x[0]===dim);
 if(found){
 const slot=found[1]===0?0:1;
 const atk=(found[5]&&found[5][2])||100000;
-S.b.equip[slot].name=found[3];S.b.equip[slot].atk=atk;
+S.b.equip[slot].name=found[3];S.b.equip[slot].cat=DB.cats[found[2]];S.b.equip[slot].atk=atk;
 if(found[6]&&!S.b.equip[slot].props.includes(found[6]))S.b.equip[slot].props[0]=found[6];
 S.tab='build';saveState();render();toast('Equipped '+found[3]);
 }
