@@ -1,6 +1,6 @@
 # Disgaea 7 Wiki · Build Lab & Simulator
 
-> **Live Deployment (GitHub Pages):** _Link will be updated immediately after GitHub Pages is enabled (e.g., `https://<your-username>.github.io/Disgaea-7-Wiki/`)_
+> **Live Site (GitHub Pages):** **[https://zacharybohn.github.io/Disgaea-7-Wiki/](https://zacharybohn.github.io/Disgaea-7-Wiki/)**
 
 A fast, mobile-first, dark-mode **Disgaea 7: Vows of the Virtueless** (+ Complete & Dec 2026 DLC) Wiki, Codex, Build Lab Damage Calculator, Character Reincarnation Simulator, and Item World Simulator — engineered for **tiny file sizes (~87 KB gzip total)**, **maximum offline client caching (Cache-First Service Worker)**, **one-handed thumb-zone bottom controls**, and **zero iOS Safari top-edge blur**.
 
