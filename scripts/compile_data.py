@@ -256,42 +256,50 @@ for p in pr_raw:
         row.append(fx)
     pr_out.append(row)
 
-# 4. Units -> d/u.json
+# 4. Units -> d/u.json (Uniques + Rank 6 Generics ONLY)
+# Row: [name, cls, isGeneric(0|1), base[8], apt[8], combat[7], wRes[8], eRes[4]]
+# combat = [mv, movType(0=Normal,1=Flying,2=Warp), jm, atkRange, throwRange, counter, critPct]
+# wRes = [Fist,Sword,Spear,Bow,Gun,Axe,Staff,Monster], eRes = [Fire,Wind,Ice,Star]
+def parse_pct(s):
+    if not s: return 0
+    s = str(s).strip()
+    if s in ('', '-', '—'): return 0
+    try:
+        return int(round(float(s) * 100))
+    except ValueError:
+        return 0
+
 units = []
 seen_u = set()
 with open(f'{SRC}/units_full.csv', encoding='utf-8') as f:
     rows = list(csv.reader(f))
 for r in rows[2:]:
-    if len(r) < 18: continue
+    if len(r) < 46: continue
     nm = r[0].strip()
     cls = r[1].strip()
-    if not nm or nm in seen_u: continue
-    # Only take main unique characters + tier 6 generics (or first occurrence)
+    if not nm: continue
+    is_rank6 = '6☆' in cls
+    is_lower_rank = any(f'{k}☆' in cls for k in range(1, 6))
+    if is_lower_rank:
+        continue  # Only keep Rank 6 versions of generic classes
+    key = (nm, is_rank6)
+    if key in seen_u: continue
     base = [parse_num(r[i]) for i in range(2, 10)]
     if sum(base) == 0: continue
-    apts = [int(round(float(r[i]) * 100)) if r[i].strip() and r[i].replace('.','',1).isdigit() else 100 for i in range(10, 18)]
-    seen_u.add(nm)
-    units.append([nm, cls, base, apts])
-
-# Add Jumbilities & Hell Modes lookup keyed by unit name
-jumb = {}
-with open(f'{SRC}/jumbilities.csv', encoding='utf-8') as f:
-    for r in list(csv.reader(f))[1:]:
-        if len(r) >= 3 and r[0].strip() and r[1].strip():
-            jumb[r[0].strip()] = f"{r[1].strip()}: {r[2].strip()}" if len(r) > 2 and r[2].strip() else r[1].strip()
-hell = {}
-with open(f'{SRC}/hell_modes.csv', encoding='utf-8') as f:
-    for r in list(csv.reader(f))[1:]:
-        if len(r) >= 4 and r[0].strip() and r[2].strip():
-            hell[r[0].strip()] = f"{r[2].strip()} — {r[3].strip()}" if r[3].strip() else r[2].strip()
-
-for u in units:
-    jm = jumb.get(u[0], '')
-    hm = hell.get(u[0], '')
-    if jm or hm:
-        u.append(jm)
-    if hm:
-        u.append(hm)
+    apts = [parse_pct(r[i]) if r[i].strip() else 100 for i in range(10, 18)]
+    w_res = [parse_pct(r[i]) for i in range(28, 36)]
+    e_res = [parse_pct(r[i]) for i in range(36, 40)]
+    mv = parse_num(r[40])
+    jm = parse_num(r[41])
+    atk_r = parse_num(r[42])
+    ctr = parse_num(r[43])
+    thr = parse_num(r[44])
+    crt = parse_pct(r[45])
+    flying = (len(r) > 49 and r[49].strip().lower() == 'true')
+    warp = (len(r) > 50 and r[50].strip().lower() == 'true')
+    mov_type = 2 if warp else (1 if flying else 0)
+    seen_u.add(key)
+    units.append([nm, cls, 1 if is_rank6 else 0, base, apts, [mv, mov_type, jm, atk_r, thr, ctr, crt], w_res, e_res])
 
 def save_min(name, obj):
     path = os.path.join(OUT, name)
@@ -318,33 +326,14 @@ print(f"Counts: {len(ev_out)} evilities, {len(it_out)} items, {len(pr_out)} prop
 # 5. Build-time integrity verification: fail loudly if any hardcoded name/cost drifts from Phase 1 DB
 ev_index = {e[0].lower(): e for e in ev_out}
 pr_index = {p[0].lower(): p for p in pr_out}
-it_index = {i[3].lower(): i for i in it_out}
+u_index = {u[0].lower(): u for u in units}
 
 for k in VERIFIED_OVERRIDES:
     assert k in ev_index or k in pr_index, f"Unverified VERIFIED_OVERRIDES key not in D7 DB: {k!r}"
 for k in player_notes_map:
     assert k in pr_index, f"Unverified player_notes_map key not in D7 DB: {k!r}"
+assert 'warrior' in u_index, "Default Male Warrior ('Warrior') missing from u.json!"
 
-app_js_path = '/home/antigravity/disgaea-7-wiki/src/app.js'
-with open(app_js_path, encoding='utf-8') as f:
-    app_js = f.read()
+print("VERIFIED: 100% of VERIFIED_OVERRIDES, player_notes_map, and unit defaults match Phase 1 D7 DB.")
 
-m_ev = re.search(r"ev:\[(.*?)\],", app_js, re.S)
-assert m_ev, "Could not locate S.b.ev in src/app.js"
-for nm, cost_s, type_s in re.findall(r"name:'([^']+)',cost:(\d+),type:(\d+)", m_ev.group(1)):
-    rec = ev_index.get(nm.lower())
-    assert rec is not None, f"Hardcoded Build Lab evility not in D7 DB: {nm!r}"
-    assert rec[1] == int(cost_s), f"Cost mismatch for {nm!r}: app.js={cost_s}, DB={rec[1]}"
-    assert rec[2] == int(type_s), f"Type mismatch for {nm!r}: app.js={type_s}, DB={rec[2]}"
-
-m_eq = re.search(r"equip:\[(.*?)\],\s*ev:", app_js, re.S)
-assert m_eq, "Could not locate S.b.equip in src/app.js"
-for eq_nm in re.findall(r'name:(?:\'([^\']+)\'|"([^"]+)")', m_eq.group(1)):
-    nm = eq_nm[0] or eq_nm[1]
-    assert nm.lower() in it_index, f"Hardcoded Build Lab item not in D7 DB: {nm!r}"
-for props_raw in re.findall(r"props:\[(.*?)\]", m_eq.group(1)):
-    for pn in re.findall(r"'([^']+)'", props_raw):
-        assert pn.lower() in pr_index, f"Hardcoded Build Lab property not in D7 DB: {pn!r}"
-
-print("VERIFIED: 100% of VERIFIED_OVERRIDES, player_notes_map, and src/app.js Build Lab defaults match Phase 1 D7 DB.")
 
