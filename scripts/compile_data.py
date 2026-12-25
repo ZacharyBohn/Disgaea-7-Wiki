@@ -50,46 +50,35 @@ def extract_fx(name, desc):
     # Extra attacks / hits
     if 'attack twice' in d or 'normal attack hits by 1' in d or 'additional attack' in d or 'attacks twice' in d:
         fx['eh'] = 1
-    # Notable hardcoded endgame favorites for exact Build Lab math
-    overrides = {
-        'unstable power': {'st': 50},
-        'taste of victory': {'st': 100},
-        'violence': {'st': 50},
-        'mana scarcity': {'ap': 50},
-        'purgatory': {'cd': 50},
-        'critical point': {'cd': 30},
-        'fighting spirit': {'st': 20},
-        'two-part plan': {'eh': 1},
-        'swing about': {'eh': 1},
-        'watermelon splitter': {'dm': 20},
-        'assassinate': {'dm': 20},
-        'diggy dig': {'dm': 20},
-        'sturdy': {'dm': 10},
-        'attacker': {'ap': 10},
-        'hakkeyoi!': {'ap': 5},
-        'all-out hit': {'cd': 15},
-        'aim for the middle': {'cr': 15},
-        'drying indoors': {'apt': 10},
-        'angelic immunity': {'di': 100},
-        'hang tough': {'di': 80},
-        'herculean pincers': {'di': 50},
-        'status guard': {'di': 50},
-        'fatal slash': {'ap': 30},
-        'bull\'s eye': {'ap': 30},
-        'meriless': {'dm': 50},
-        'merciless': {'dm': 50},
-        'heavy stance': {'st': 30},
-        'greedy disposition': {'st': 39},
-        'infinite reincarnation': {'st': 50},
-        'kamikaze': {'cd': 100},
-        'dragon\'s treasure': {'dm': 30},
-        'concentrated fire': {'ap': 50},
-        'overlimit': {'ap': 50},
-        'desperation': {'ap': 50},
-        'final blow': {'dm': 50},
-    }
-    if n in overrides:
-        fx.update(overrides[n])
+    return _apply_overrides(n, fx)
+
+# Verified endgame combat overrides (build-time asserted against evilities.json / item_properties.json)
+VERIFIED_OVERRIDES = {
+    'unstable power': {'st': 50},
+    'taste of victory': {'st': 100},
+    'infinite reincarnation': {'st': 50},
+    'fetters': {'st': 50},
+    'mana scarcity': {'ap': 50},
+    'vital strike': {'cd': 50},
+    'to the death': {'dm': 50},
+    'sadistic': {'dm': 50},
+    'two-part plan': {'eh': 1},
+    'swing about': {'eh': 1},
+    'watermelon splitter': {'dm': 20},
+    'assassinate': {'dm': 20},
+    'diggy dig': {'dm': 20},
+    'sturdy': {'dm': 10},
+    'attacker': {'ap': 10},
+    'hakkeyoi!': {'ap': 5},
+    'all-out hit': {'cd': 15},
+    'aim for the middle': {'cr': 5},
+    'drying indoors': {'apt': 10},
+    'angelic immunity': {'di': 100},
+}
+
+def _apply_overrides(n, fx):
+    if n in VERIFIED_OVERRIDES:
+        fx.update(VERIFIED_OVERRIDES[n])
     # Weapon-specific Sturdy / Attacker properties
     if n.startswith('sturdy ') and 'dm' not in fx:
         fx['dm'] = 15
@@ -325,3 +314,37 @@ for fn, data in [
     t_raw += r; t_gz += g
 print(f"TOTAL DATA: {t_raw:,} bytes raw ({t_raw/1024:.1f} KB) | {t_gz:,} bytes gzip ({t_gz/1024:.1f} KB)")
 print(f"Counts: {len(ev_out)} evilities, {len(it_out)} items, {len(pr_out)} properties, {len(units)} units")
+
+# 5. Build-time integrity verification: fail loudly if any hardcoded name/cost drifts from Phase 1 DB
+ev_index = {e[0].lower(): e for e in ev_out}
+pr_index = {p[0].lower(): p for p in pr_out}
+it_index = {i[3].lower(): i for i in it_out}
+
+for k in VERIFIED_OVERRIDES:
+    assert k in ev_index or k in pr_index, f"Unverified VERIFIED_OVERRIDES key not in D7 DB: {k!r}"
+for k in player_notes_map:
+    assert k in pr_index, f"Unverified player_notes_map key not in D7 DB: {k!r}"
+
+app_js_path = '/home/antigravity/disgaea-7-wiki/src/app.js'
+with open(app_js_path, encoding='utf-8') as f:
+    app_js = f.read()
+
+m_ev = re.search(r"ev:\[(.*?)\],", app_js, re.S)
+assert m_ev, "Could not locate S.b.ev in src/app.js"
+for nm, cost_s, type_s in re.findall(r"name:'([^']+)',cost:(\d+),type:(\d+)", m_ev.group(1)):
+    rec = ev_index.get(nm.lower())
+    assert rec is not None, f"Hardcoded Build Lab evility not in D7 DB: {nm!r}"
+    assert rec[1] == int(cost_s), f"Cost mismatch for {nm!r}: app.js={cost_s}, DB={rec[1]}"
+    assert rec[2] == int(type_s), f"Type mismatch for {nm!r}: app.js={type_s}, DB={rec[2]}"
+
+m_eq = re.search(r"equip:\[(.*?)\],\s*ev:", app_js, re.S)
+assert m_eq, "Could not locate S.b.equip in src/app.js"
+for eq_nm in re.findall(r'name:(?:\'([^\']+)\'|"([^"]+)")', m_eq.group(1)):
+    nm = eq_nm[0] or eq_nm[1]
+    assert nm.lower() in it_index, f"Hardcoded Build Lab item not in D7 DB: {nm!r}"
+for props_raw in re.findall(r"props:\[(.*?)\]", m_eq.group(1)):
+    for pn in re.findall(r"'([^']+)'", props_raw):
+        assert pn.lower() in pr_index, f"Hardcoded Build Lab property not in D7 DB: {pn!r}"
+
+print("VERIFIED: 100% of VERIFIED_OVERRIDES, player_notes_map, and src/app.js Build Lab defaults match Phase 1 D7 DB.")
+

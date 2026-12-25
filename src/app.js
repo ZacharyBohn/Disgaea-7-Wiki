@@ -152,10 +152,10 @@ const S={
     ev:[
       {name:'Two-Part Plan',cost:1,type:1,on:true,fx:{eh:1}},
       {name:'Unstable Power',cost:1,type:0,on:true,fx:{st:50}},
-      {name:'Taste of Victory',cost:4,type:0,on:true,fx:{st:100}},
-      {name:'Violence',cost:6,type:0,on:true,fx:{st:50}},
-      {name:'Mana Scarcity',cost:5,type:0,on:true,fx:{ap:50}},
-      {name:'Purgatory',cost:4,type:0,on:true,fx:{cd:50}},
+      {name:'Taste of Victory',cost:1,type:0,on:true,fx:{st:100}},
+      {name:'Infinite Reincarnation',cost:3,type:0,on:true,fx:{st:50}},
+      {name:'Mana Scarcity',cost:4,type:0,on:true,fx:{ap:50}},
+      {name:'Vital Strike',cost:3,type:0,on:true,fx:{cd:50}},
       {name:'Angelic Immunity',cost:2,type:0,on:true,fx:{di:100}}
     ],
     selSlot:-1
@@ -200,7 +200,7 @@ const S={
 
 // Persist lightweight state
 try{
-  const saved=JSON.parse(localStorage.getItem('d7w_v1')||'null');
+  const saved=JSON.parse(localStorage.getItem('d7w_v2')||'null');
   if(saved){
     if(saved.b)Object.assign(S.b,saved.b);
     if(saved.c)Object.assign(S.c,saved.c);
@@ -208,7 +208,7 @@ try{
   }
 }catch{}
 function saveState(){
-  try{localStorage.setItem('d7w_v1',JSON.stringify({b:S.b,c:S.c,it:S.it}));}catch{}
+  try{localStorage.setItem('d7w_v2',JSON.stringify({b:S.b,c:S.c,it:S.it}));}catch{}
 }
 
 let toastTimer;
@@ -327,7 +327,7 @@ function calcBuild(){
       else if(pl.endsWith(' attacker')){apPct+=15;}
       else if(pl==='hakkeyoi!'){apPct+=5;}
       else if(pl==='all-out hit'){cdPct+=15;}
-      else if(pl==='aim for the middle'){crPct+=15;}
+      else if(pl==='aim for the middle'){crPct+=5;}
       else if(pl==='drying indoors'){aptAdd+=10;}
       else if(pl==='clock up'){activeFx.push('Warp Move');}
       else if(pl==='together'){activeFx.push('100% Team Atk');}
@@ -965,7 +965,7 @@ document.addEventListener('click',async e=>{
     S.b.equip[0].name=S.it.name;S.b.equip[0].cat=S.it.cat||'Sword';S.b.equip[0].atk=is.out[S.it.focusIdx].total;
     saveState();render();toast('Synced Char Sim & Item Sim!');return;
   }
-  if(t.id==='b-reset'){localStorage.removeItem('d7w_v1');location.reload();return;}
+  if(t.id==='b-reset'){localStorage.removeItem('d7w_v2');location.reload();return;}
   if(t.id==='b-crit'){S.b.isCrit=!S.b.isCrit;saveState();render();return;}
   if(t.id==='b-back'){S.b.fromBehind=!S.b.fromBehind;saveState();render();return;}
   if(t.dataset.slot!==undefined){S.b.selSlot=S.b.selSlot===+t.dataset.slot?-1:+t.dataset.slot;render();return;}
