@@ -1270,7 +1270,6 @@ const ib=getItemBuild();
 const cur=calcItemBuildStats(ib).total;
 ib.inherited=cur.map(v=>Math.min(CAP_ITEM_STAT,Math.floor(v*0.9)));
 ib.reinc=(ib.reinc||0)+1;
-ib.maxLv=false;ib.maxKb=false;
 S.modal=null;saveState();renderModal();render();toast(`Reincarnated #${ib.reinc} (90% carried over)`);return;
 }
 if(t.id==='m-reinc-diff'){S.modal.step='pick';S.modal.q='';renderModal();return;}
@@ -1302,7 +1301,6 @@ const props=[...(S.modal.keepProps||[])];
 if(target[6]&&!props.includes(target[6]))props.unshift(target[6]);
 ib.props=props.slice(0,7);
 ib.reinc=(ib.reinc||0)+1;
-ib.maxLv=false;ib.maxKb=false;
 S.modal=null;saveState();renderModal();render();toast(`Reincarnated into ${target[3]} (#${ib.reinc})`);return;
 }
 if(t.dataset.delBuild){
