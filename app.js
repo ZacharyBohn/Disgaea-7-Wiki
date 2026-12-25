@@ -13,26 +13,16 @@ const EV_TYPES=['Generic','Unique','G-Unique','Enemy'];
 const PR_TIERS=['Common','Rare','Legendary','Unique'];
 const PER_PAGE=40;
 const EV_CATS=[
-[0,'All','<ellipse cx="12" cy="13" rx="6" ry="7" fill="#3B82F6"/><ellipse cx="12" cy="14" rx="3.5" ry="4" fill="#F8FAFC"/><circle cx="10" cy="10" r="1" fill="#0B0D14"/><circle cx="14" cy="10" r="1" fill="#0B0D14"/><polygon points="10.5,11.5 13.5,11.5 12,13.5" fill="#FBBF24"/><text x="12" y="20.5" text-anchor="middle" font-size="7.5" font-weight="900" fill="#FFF" stroke="#0B0D14" stroke-width="1.6" paint-order="stroke">ALL</text>'],
-[1,'Attack','<path d="M5 17l3-8 3 3 3-6 2 5 3-2-2 8z" fill="#FACC15"/><path d="M5 12l12 6-1 2-12-6z" fill="#E2E8F0" stroke="#475569" stroke-width=".7"/><path d="M16 17l3 1.5-.8 1.6-3-1.5z" fill="#D97706"/>'],
-[2,'Defense','<path d="M4 17l3-9 3 3 3-6 2 4 4-2-2 10z" fill="#FACC15"/><path d="M7 13a5 5 0 0 1 10 0v6H7z" fill="#CBD5E1" stroke="#475569" stroke-width=".8"/><path d="M10 13h4v5h-4z" fill="#475569"/><path d="M12 8v10" stroke="#94A3B8" stroke-width="1"/>'],
-[3,'Stats','<path d="M8 10c0-1.5 1.5-2.5 3-2.5h4.5c1.8 0 3 1.2 3 3v3.5c0 2.8-2.2 5-5 5H10c-2.2 0-4-1.8-4-4v-3c0-1.2.8-2 2-2z" fill="#EC4899" stroke="#831843" stroke-width=".9"/><path d="M9.5 10.5v3M12.5 10v3.5M15.5 10.5v3" stroke="#FBCFE8" stroke-width="1.1" stroke-linecap="round"/>'],
-[4,'Evasion','<path d="M5 19l14-4-2 3-12 2z" fill="#F59E0B"/><circle cx="12" cy="7.5" r="2.4" fill="#38BDF8"/><path d="M7 11l5-1 5-1.5M12 10v4.5l-4 2.5M12 14.5l4.5 1.5" stroke="#38BDF8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>'],
-[5,'Critical','<path d="M6 19c-1-5 1-10 3-12 0 3 2 1 3-3 2 3 3 5 3 2 2 3 3 8 2 13z" fill="#FACC15"/><circle cx="12" cy="14.5" r="4.2" fill="#EC4899" stroke="#9D174D" stroke-width=".8"/><circle cx="10.8" cy="13" r="1.2" fill="#FBCFE8"/>'],
-[6,'HP','<path d="M12 19.2l-6.4-6.1A4.2 4.2 0 0 1 12 7.6a4.2 4.2 0 0 1 6.4 5.5z" fill="#F43F5E" stroke="#881337" stroke-width=".8"/><path d="M8.5 9.2a1.8 1.8 0 0 1 2 0" stroke="#FECDD3" stroke-width="1.2" stroke-linecap="round" fill="none"/>'],
-[7,'SP','<path d="M12 4.5C12 4.5 6.8 11 6.8 14.5a5.2 5.2 0 0 0 10.4 0C17.2 11 12 4.5 12 4.5z" fill="#38BDF8" stroke="#0369A1" stroke-width=".9"/><path d="M9.6 14.5a2.4 2.4 0 0 0 2 2.3" stroke="#E0F2FE" stroke-width="1.3" stroke-linecap="round" fill="none"/><path d="M17.5 8v2.5M16.2 9.2h2.6" stroke="#7DD3FC" stroke-width="1.1"/>'],
-[8,'Accuracy','<path d="M5 18l3-9 2 3 4-6 1 4 4-1-3 9z" fill="#F59E0B"/><path d="M18 6L8 16M8 16l1-4.5M8 16l4.5-1" stroke="#F8FAFC" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>'],
-[9,'Recovery','<ellipse cx="12" cy="18.5" rx="5.5" ry="2" fill="#92400E"/><path d="M12 18v-6.5" stroke="#65A30D" stroke-width="2" stroke-linecap="round"/><path d="M12 12c-4.5 0-6.5-3.5-5-5.5 2-1.5 5 .5 5 5.5z" fill="#4ADE80" stroke="#166534" stroke-width=".7"/><path d="M12 12.5c4 0 6-3 4.8-4.8-1.8-1.2-4.8.6-4.8 4.8z" fill="#22C55E" stroke="#166534" stroke-width=".7"/>'],
-[10,'Support','<path d="M5 17l3-9 3 3 3-6 2 5 3-2-2 9z" fill="#FACC15"/><path d="M8 10l10 8-1.2 1.5-10-8z" fill="#D97706" stroke="#78350F" stroke-width=".7"/><circle cx="8.5" cy="10.5" r="3" fill="#F472B6" stroke="#9D174D" stroke-width=".8"/>'],
-[11,'Movement','<path d="M6 12c2-4 7-6 12-5-1 3-3 5-5 6 2 0 3 1 3 2-3 2-7 3-10 2 1-1.5 1-3 0-5z" fill="#FDE047" stroke="#A16207" stroke-width=".9"/><path d="M9 11c2.5-1.5 5-2 7-2M8.5 14c2.5-.5 4.5-.8 6-.5" stroke="#CA8A04" stroke-width=".9" fill="none"/>'],
-[12,'Ailment','<ellipse cx="12" cy="18" rx="6.5" ry="2" fill="#D97706"/><circle cx="9.5" cy="15" r="2.8" fill="#EC4899"/><circle cx="13.5" cy="14.5" r="3.2" fill="#F472B6"/><circle cx="11.5" cy="11" r="2.2" fill="#EC4899"/><circle cx="15.5" cy="8.5" r="1.4" fill="#F9A8D4"/><circle cx="8.5" cy="8" r="1.1" fill="#F9A8D4"/>'],
-[13,'Items','<ellipse cx="12" cy="13.5" rx="5.5" ry="6.2" fill="#3B82F6"/><ellipse cx="12" cy="15" rx="3.2" ry="3.8" fill="#F8FAFC"/><circle cx="10.2" cy="10.2" r="1" fill="#0B0D14"/><circle cx="13.8" cy="10.2" r="1" fill="#0B0D14"/><polygon points="10.5,11.6 13.5,11.6 12,13.6" fill="#FACC15"/><rect x="8.5" y="13.8" width="4.2" height="3.2" rx=".7" fill="#D97706"/>'],
-[14,'Loot/EXP','<rect x="5" y="10" width="14" height="9" rx="1.2" fill="#92400E" stroke="#E2E8F0" stroke-width="1"/><path d="M5 10c0-3 3-4.5 7-4.5s7 1.5 7 4.5z" fill="#B45309" stroke="#E2E8F0" stroke-width="1"/><rect x="10.5" y="11.5" width="3" height="3.5" fill="#FACC15"/><circle cx="8" cy="12" r="1.2" fill="#4ADE80"/>'],
-[15,'Special','<path d="M8.5 9.2a3.6 3.6 0 1 1 5.6 3c-1 .7-1.6 1.3-1.6 2.5v.8h-2.4v-1c0-1.7.8-2.8 2-3.6a1.5 1.5 0 1 0-2.3-1.7z" fill="#EC4899" stroke="#831843" stroke-width=".6"/><circle cx="11.3" cy="18.2" r="1.6" fill="#EC4899"/>']
+[0,'All'],[1,'Attack'],[2,'Defense'],[3,'Stats'],
+[4,'Evasion'],[5,'Critical'],[6,'HP'],[7,'SP'],
+[8,'Accuracy'],[9,'Recovery'],[10,'Support'],[11,'Movement'],
+[12,'Ailment'],[13,'Items'],[14,'Loot/EXP'],[15,'Special']
 ];
 function evIconSvg(catId,cls=''){
-const c=EV_CATS[catId]||EV_CATS[15];
-return `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="1" width="22" height="22" rx="4" fill="#181D2B" stroke="#94A3B8" stroke-width="1.8"/><rect x="2.6" y="2.6" width="18.8" height="18.8" rx="2.6" fill="#111520" stroke="#334155" stroke-width=".8"/>${c[2]}</svg>`;
+const id=(catId>=0&&catId<=15)?catId:15;
+const x=((id%4)*33.3333).toFixed(4);
+const y=(Math.floor(id/4)*33.3333).toFixed(4);
+return `<i class="d7i ${cls}" style="background-position:${x}% ${y}%" aria-hidden="true"></i>`;
 }
 const TARGETS=[
 {id:'rak20',name:'Rakshasa Baal (20★)',def:99999999,defPow:100,res:50,wRes:25,dmgTaken:0,debuff:50,note:'D7 Complete Superboss · Applies -50% stat debuff on entry'},
