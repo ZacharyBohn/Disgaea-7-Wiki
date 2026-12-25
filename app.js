@@ -65,10 +65,11 @@ const TARGETS=[
 {id:'car0', name:'Carnage Baal (0★)',  def:35000000,defPow:0,  res:0, wRes:0, dmgTaken:0,debuff:50,note:'Carnage Baal Stage 1-4 (0★)'},
 {id:'cust', name:'Custom Target',      def:50000000,defPow:0,  res:0, wRes:0, dmgTaken:0,debuff:0, note:'Customize DEF, Res & Debuffs below'}
 ];
-const KB_EXP=Math.log(400)/Math.log(99990000);
+const KB_MAX=1000,KB_LV_MAX=999999999;
+const KB_EXP=Math.log(KB_MAX)/Math.log(KB_LV_MAX);
 function calcKillBonus(totalKillLv){
 if(totalKillLv<=0)return 0;
-return Math.min(400,Math.floor(Math.pow(Math.min(99999999,totalKillLv),KB_EXP)));
+return Math.min(KB_MAX,Math.floor(Math.pow(Math.min(KB_LV_MAX,totalKillLv),KB_EXP)));
 }
 function calcGeniusPoints(storedLv){
 if(storedLv<=0)return 11;
@@ -426,9 +427,9 @@ main.innerHTML=`
 <div class="desc mono">DispStat = min(99.9M, Base × (1 + Stat% + Buff(≤200%) - Debuff(≤50%)))<br>Raw = DispATK × Skill% × (1 + AtkPow(≤2000%)) - 0.5×DEF×(1+DefPow)<br>Final = Raw × min(21, (1+Dmg%) × (1-Res%) × Crit) × (1+DmgTaken)</div>
 <div class="note"><b>Key Tip:</b> ATK (stat), Attack Power (%), and Damage Dealt (%) are three separate multiplicative brackets! Balance all three.</div>
 </div>
-<div class="card"><div class="card-t">Item World &amp; Reincarnation Math</div>
-<div class="desc mono">KillBonus = floor(TotalKillLv ^ (log(400)/log(99,990,000)))<br>Mult = (1 + Rarity/100) × (1 + (ItemLv + KillBonus)/100)</div>
-<div class="desc">• Lv.500 + KB 400 (10,001 Lv.9999 kills) + Epic 100 = <b>20×</b>.<br>• Boss Double-Kills (12 pts): (Base/630)×Weight + Innocents.<br>• Reincarnation LP (max 730 w/ Mao): 50% single-stat converges to <b>2×</b>; 17% all-stat converges to <b>1.2×</b>.<br>• Always farm <b>Kill Bonus → Dupe → Properties → Final Stats</b>.</div>
+<div class="card"><div class="card-t">Item World &amp; Reincarnation Math (Post-Update)</div>
+<div class="desc mono">KillBonus = floor(TotalKillLv ^ (log(1000)/log(999,999,999)))<br>Mult = (1 + Rarity/100) × (1 + (ItemLv + KillBonus)/100)</div>
+<div class="desc">• Lv.500 + KB <b>1,000</b> (999.9M Total Kill Lv) + Epic 100 = <b>32×</b>.<br>• Supercharged IW enemies with true Lv &gt; 1M grant extra Kill Lv credit.<br>• Boss Double-Kills (12 pts): (Base/630)×Weight + Innocents.<br>• Reincarnation LP cap increased up to <b>90%</b> single-stat (or 50% base / 17% all).<br>• Always farm <b>Kill Bonus → Dupe → Properties → Final Stats</b>.</div>
 </div>
 <div class="card"><div class="card-t">Item Points Formula</div>
 <div class="desc mono">Pts = (Rank² / 2) × (1 + Rarity/10) × (1 + Lv/50) × (2 if Explored)</div>
@@ -740,12 +741,12 @@ const avgLv=estEnemyLv(it.dim,it.rank,it.lv,it.starsY,it.superIW);
 const delta=it.prevStat!==null?(f.total-it.prevStat):0;
 const pts=[];
 for(let k=0;k<=10;k++){
-const lv=k*10000000;
-const y=56-(calcKillBonus(lv)/400)*50;
+const lv=k*100000000;
+const y=56-(calcKillBonus(lv)/KB_MAX)*50;
 pts.push(`${k*28},${y.toFixed(1)}`);
 }
-const cx=Math.min(280,(it.totalKillLv/99999999)*280);
-const cy=56-(st.kb/400)*50;
+const cx=Math.min(280,(it.totalKillLv/KB_LV_MAX)*280);
+const cy=56-(st.kb/KB_MAX)*50;
 return `<div class="card-h">
 <div><div class="ev-title-wrap">${itemIcon(it.cat||'Sword','ev-ico')}<div class="card-t">${esc(it.name)}</div></div>
 <div class="badges"><span class="b ${it.dim?'red':''}">${it.dim?'Carnage':'Normal'} R${it.rank}</span><span class="b gold">Reinc #${it.reincCount}</span><span class="b cyan">Mult ${st.totalMult.toFixed(2)}×</span></div>
@@ -758,10 +759,10 @@ ${delta!==0?`<div class="mono" style="font-size:12px;color:${delta>0?'var(--grn)
 <div class="sbox"><span class="k">Active</span><span class="v">${fmt(f.active)}</span></div>
 <div class="sbox"><span class="k">Inherited</span><span class="v">${fmt(f.inherited)}</span></div>
 <div class="sbox"><span class="k">Innocents</span><span class="v">${fmt(f.flat)}</span></div>
-<div class="sbox"><span class="k">Kill Bonus</span><span class="v">${st.kb} / 400</span></div>
+<div class="sbox"><span class="k">Kill Bonus</span><span class="v">${st.kb} / 1,000</span></div>
 </div>
 <div style="margin-top:10px">
-<div class="meter-h"><span>Kill Bonus Curve (${fmt(it.totalKillLv)} / 99.9M kill lv)</span><span class="mono">Est Enemy Lv.${avgLv}</span></div>
+<div class="meter-h"><span>Kill Bonus Curve (${fmt(it.totalKillLv)} / 999.9M kill lv)</span><span class="mono">Est Enemy Lv.${avgLv}</span></div>
 <svg viewBox="0 0 284 62" width="100%" height="62" style="background:#0B0D14;border:1px solid #1E2436;border-radius:3px">
 <polyline fill="none" stroke="#38BDF8" stroke-width="2" points="${pts.join(' ')}"/>
 <circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="4" fill="#F4B942"/>
@@ -772,7 +773,7 @@ function renderItem(main,meta){
 const it=S.it;
 const st=calcItemStats(it);
 const avgLv=estEnemyLv(it.dim,it.rank,it.lv,it.starsY,it.superIW);
-meta.textContent=`KB ${st.kb}/400 · ${st.totalMult.toFixed(1)}×`;
+meta.textContent=`KB ${st.kb}/1000 · ${st.totalMult.toFixed(1)}×`;
 let pick='';
 const q=S.q.trim().toLowerCase();
 if(q && DB.i){
@@ -790,10 +791,10 @@ main.innerHTML=`${pick}
 <div class="ctrl-row">
 <label>Enemies Killed (X)</label>
 <div style="display:flex;gap:4px;align-items:center">
-<input id="i-kx" type="number" value="${it.killsX}" min="1" max="20000" style="width:82px">
+<input id="i-kx" type="number" value="${it.killsX}" min="1" max="100000" style="width:82px">
 <button class="btn sm" data-kx="100">100</button>
 <button class="btn sm" data-kx="1000">1k</button>
-<button class="btn sm" data-kx="10001">Max</button>
+<button class="btn sm" data-kx="100000">Max</button>
 </div>
 </div>
 <div class="ctrl">
@@ -926,7 +927,7 @@ if(t.id==='i-kill'){
 const before=calcItemStats(S.it).out[S.it.focusIdx].total;
 const avg=estEnemyLv(S.it.dim,S.it.rank,S.it.lv,S.it.starsY,S.it.superIW);
 S.it.prevStat=before;
-S.it.totalKillLv=Math.min(99999999,S.it.totalKillLv+S.it.killsX*avg);
+S.it.totalKillLv=Math.min(KB_LV_MAX,S.it.totalKillLv+S.it.killsX*avg);
 saveState();render();toast(`Killed ${S.it.killsX} enemies @ Lv.${avg}`);return;
 }
 if(t.id==='i-r1'||t.id==='i-r10'){
@@ -968,7 +969,7 @@ const o=$('#i-out');
 if(o){
 const st=calcItemStats(S.it);
 o.innerHTML=itemOutHtml(S.it,st);
-$('#tb-meta').textContent=`KB ${st.kb}/400 · ${st.totalMult.toFixed(1)}×`;
+$('#tb-meta').textContent=`KB ${st.kb}/1000 · ${st.totalMult.toFixed(1)}×`;
 const avgLv=estEnemyLv(S.it.dim,S.it.rank,S.it.lv,S.it.starsY,S.it.superIW);
 const av=$('#i-avglv-lbl');if(av)av.textContent=`Avg Lv.${avgLv}`;
 }
