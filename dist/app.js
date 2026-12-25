@@ -444,17 +444,18 @@ const pages=Math.max(1,Math.ceil(total/PER_PAGE));
 if(S.page>pages)S.page=pages;
 const start=(S.page-1)*PER_PAGE;
 const slice=rows.slice(start,start+PER_PAGE);
-main.innerHTML='<div class="cards-grid">'+slice.map((r,idx)=>{
+main.innerHTML='<div class="dlist cols2">'+slice.map((r,idx)=>{
 const id='e_'+(start+idx)+'_'+r[0];
 const exp=S.expanded.has(id);
 const tc=r[2];
-const badge=tc===1?'gold':(tc===2?'cyan':'');
-return `<div class="card" data-exp="${esc(id)}">
-<div class="card-h"><div class="ev-title-wrap">${evIconSvg(r[7]||15,'ev-ico')}<div class="card-t">${esc(r[0])}</div></div><span class="b mono">${tc===1||tc===2?'Unique':'Cost '+r[1]}</span></div>
-<div class="badges"><span class="b ${badge}">${EV_TYPES[tc]}</span>${r[3]?`<span class="b">${esc(r[3])}</span>`:''}</div>
-<div class="desc">${esc(r[4])}</div>
-${exp&&r[5]?`<div class="note">${esc(r[5])}</div>`:''}
-${exp?`<div class="row-acts"><button class="btn pri sm" data-add-ev="${esc(r[0])}">+ Equip to Build</button></div>`:''}
+const costLbl=tc===1?'<span class="t-gold">Unique</span>':(tc===2?'<span class="t-cyan">G-Uniq</span>':`<span class="t-mut">C${r[1]}</span>`);
+return `<div class="drow ${exp?'open':''}" data-exp="${esc(id)}">
+<div class="dr-top">
+<div class="dr-l">${evIconSvg(r[7]||15,'ev-ico')}<span class="dr-name">${esc(r[0])}</span>${r[3]?`<span class="dr-meta">· ${esc(r[3])}</span>`:''}</div>
+<div class="dr-r mono">${costLbl}<span class="chev">›</span></div>
+</div>
+<div class="dr-sub"><span class="dr-desc">${esc(r[4])}</span></div>
+${exp?`<div class="dr-exp">${r[5]?`<div class="note">${esc(r[5])}</div>`:''}<div class="row-acts"><button class="btn pri sm" data-add-ev="${esc(r[0])}">+ Equip to Build</button></div></div>`:''}
 </div>`;
 }).join('')+'</div>'+renderPager(total);
 }else if(S.sub==='i'){
@@ -478,20 +479,22 @@ const pages=Math.max(1,Math.ceil(total/PER_PAGE));
 if(S.page>pages)S.page=pages;
 const start=(S.page-1)*PER_PAGE;
 const slice=rows.slice(start,start+PER_PAGE);
-main.innerHTML='<div class="cards-grid">'+slice.map((r,idx)=>{
+main.innerHTML='<div class="dlist cols2">'+slice.map((r,idx)=>{
 const id='i_'+(start+idx)+'_'+r[3];
 const exp=S.expanded.has(id);
 const st=r[5]||[];
-const topSt=STATS.map((k,i)=>st[i]?`${k} ${fmtFull(st[i])}`:'').filter(Boolean).slice(0,4);
-return `<div class="card" data-exp="${esc(id)}">
-<div class="card-h"><div class="ev-title-wrap">${itemIcon(DB.cats[r[2]],'ev-ico')}<div class="card-t">${esc(r[3])}</div></div><span class="b ${r[0]?'red':''} mono">${r[0]?'Carnage':'Normal'} R${r[4]}</span></div>
-<div class="badges"><span class="b">${esc(DB.cats[r[2]])}</span>${r[6]?`<span class="b gold">Innate: ${esc(r[6])}</span>`:''}</div>
-${topSt.length?`<div class="src-line mono">${topSt.join(' · ')}</div>`:''}
-${exp&&r[7]?`<div class="note">Location: ${esc(r[7])}</div>`:''}
-${exp?`<div class="row-acts">
-<button class="btn cyan sm" data-sim-item="${esc(r[3])}" data-sim-dim="${r[0]}">Open in Item Sim</button>
-<button class="btn pri sm" data-eq-item="${esc(r[3])}" data-eq-dim="${r[0]}">+ Equip to Build</button>
-</div>`:''}
+const topSt=STATS.map((k,i)=>st[i]?`${k} ${fmtFull(st[i])}`:'').filter(Boolean).slice(0,4).join(' · ');
+const rkTag=r[0]?`<span class="t-red">C·R${r[4]}</span>`:`<span class="t-mut">R${r[4]}</span>`;
+return `<div class="drow ${exp?'open':''}" data-exp="${esc(id)}">
+<div class="dr-top">
+<div class="dr-l">${itemIcon(DB.cats[r[2]],'ev-ico')}<span class="dr-name">${esc(r[3])}</span><span class="dr-meta">· ${esc(DB.cats[r[2]])}</span></div>
+<div class="dr-r mono">${rkTag}<span class="chev">›</span></div>
+</div>
+${(topSt||r[6])?`<div class="dr-sub"><span class="dr-stat mono">${topSt||'—'}</span>${r[6]?`<span class="t-gold" style="font-size:11.5px;font-weight:600">${esc(r[6])}</span>`:''}</div>`:''}
+${exp?`<div class="dr-exp">${r[7]?`<div class="note">Location: ${esc(r[7])}</div>`:''}<div class="row-acts">
+<button class="btn cyan sm" data-sim-item="${esc(r[3])}" data-sim-dim="${r[0]}">Item Sim</button>
+<button class="btn pri sm" data-eq-item="${esc(r[3])}" data-eq-dim="${r[0]}">+ Equip</button>
+</div></div>`:''}
 </div>`;
 }).join('')+'</div>'+renderPager(total);
 }else if(S.sub==='p'){
@@ -508,15 +511,17 @@ const pages=Math.max(1,Math.ceil(total/PER_PAGE));
 if(S.page>pages)S.page=pages;
 const start=(S.page-1)*PER_PAGE;
 const slice=rows.slice(start,start+PER_PAGE);
-main.innerHTML='<div class="cards-grid">'+slice.map((r,idx)=>{
+main.innerHTML='<div class="dlist cols2">'+slice.map((r,idx)=>{
 const id='p_'+(start+idx)+'_'+r[0];
 const exp=S.expanded.has(id);
-return `<div class="card" data-exp="${esc(id)}">
-<div class="card-h"><div class="card-t">${esc(r[0])}</div><span class="b ${r[1]===2?'gold':(r[1]===3?'cyan':'')}">${PR_TIERS[r[1]]||'Trait'}</span></div>
-<div class="desc">${esc(r[2])}</div>
-${r[5]?`<div class="note">${esc(r[5])}</div>`:''}
-${(r[3]||r[4])?`<div class="src-line">${r[3]?'Innate: '+esc(r[3]):''}${r[3]&&r[4]?' · ':''}${r[4]?'Pool: '+esc(r[4]):''}</div>`:''}
-${exp?`<div class="row-acts"><button class="btn pri sm" data-add-prop="${esc(r[0])}">+ Add to Weapon in Build</button></div>`:''}
+const tCls=r[1]===2?'t-gold':(r[1]===3?'t-cyan':'t-mut');
+return `<div class="drow ${exp?'open':''}" data-exp="${esc(id)}">
+<div class="dr-top">
+<div class="dr-l"><span class="dr-name">${esc(r[0])}</span>${r[3]?`<span class="dr-meta">· ${esc(r[3])}</span>`:''}</div>
+<div class="dr-r"><span class="${tCls}">${PR_TIERS[r[1]]||'Trait'}</span><span class="chev">›</span></div>
+</div>
+<div class="dr-sub no-ico"><span class="dr-desc">${esc(r[2])}</span>${r[5]?`<span class="t-cyan" style="font-size:11px;font-weight:700">Note</span>`:''}</div>
+${exp?`<div class="dr-exp no-ico">${r[5]?`<div class="note">${esc(r[5])}</div>`:''}${r[4]?`<div class="src-line">Pool: ${esc(r[4])}</div>`:''}<div class="row-acts"><button class="btn pri sm" data-add-prop="${esc(r[0])}">+ Add to Weapon</button></div></div>`:''}
 </div>`;
 }).join('')+'</div>'+renderPager(total);
 }else if(S.sub==='u'){
@@ -532,15 +537,16 @@ const pages=Math.max(1,Math.ceil(total/PER_PAGE));
 if(S.page>pages)S.page=pages;
 const start=(S.page-1)*PER_PAGE;
 const slice=rows.slice(start,start+PER_PAGE);
-main.innerHTML='<div class="cards-grid">'+slice.map((r,idx)=>{
+main.innerHTML='<div class="dlist cols2">'+slice.map((r,idx)=>{
 const id='u_'+(start+idx)+'_'+r[0];
 const exp=S.expanded.has(id);
-return `<div class="card" data-exp="${esc(id)}">
-<div class="card-h"><div class="card-t">${esc(r[0])}</div><span class="b">${esc(r[1])}</span></div>
-<div class="sgrid mono">${STATS.map((k,i)=>`<div class="sbox"><span class="k">${k}</span><span class="v">${r[2][i]} <span class="muted">${r[3][i]}%</span></span></div>`).join('')}</div>
-${r[4]?`<div class="src-line"><b>Jumbility:</b> ${esc(r[4])}</div>`:''}
-${r[5]?`<div class="note"><b>Hell Mode:</b> ${esc(r[5])}</div>`:''}
-${exp?`<div class="row-acts"><button class="btn cyan sm" data-sim-unit="${esc(r[0])}">Simulate in Char Sim</button><button class="btn pri sm" data-use-unit="${esc(r[0])}">Use in Build Lab</button></div>`:''}
+return `<div class="drow ${exp?'open':''}" data-exp="${esc(id)}">
+<div class="dr-top">
+<div class="dr-l"><span class="dr-name">${esc(r[0])}</span><span class="dr-meta">· ${esc(r[1])}</span></div>
+<div class="dr-r mono"><span class="t-mut">ATK ${r[2][2]}</span><span class="chev">›</span></div>
+</div>
+<div class="sgrid dense mono">${STATS.map((k,i)=>`<div class="sbox"><span class="k">${k}</span><span class="v">${r[2][i]}</span></div>`).join('')}</div>
+${exp?`<div class="dr-exp no-ico">${r[4]?`<div class="src-line"><b>Jumbility:</b> ${esc(r[4])}</div>`:''}${r[5]?`<div class="note"><b>Hell Mode:</b> ${esc(r[5])}</div>`:''}<div class="row-acts"><button class="btn cyan sm" data-sim-unit="${esc(r[0])}">Char Sim</button><button class="btn pri sm" data-use-unit="${esc(r[0])}">Build Lab</button></div></div>`:''}
 </div>`;
 }).join('')+'</div>'+renderPager(total);
 }
