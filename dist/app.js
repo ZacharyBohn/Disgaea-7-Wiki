@@ -674,31 +674,31 @@ main.innerHTML=`
 </div>
 <div class="seg-grid">
 <div class="seg-item">
-<span class="seg-lbl">Level</span>
+<span class="seg-lbl">Lv</span>
 <div class="seg">
-<button class="seg-opt ${!cb.maxLv?'active':''}" data-cbset="maxLv" data-val="0">Lv 1</button>
-<button class="seg-opt ${cb.maxLv?'active hi':''}" data-cbset="maxLv" data-val="1">Lv 9999</button>
+<button class="seg-opt ${!cb.maxLv?'active':''}" data-cbset="maxLv" data-val="0">1</button>
+<button class="seg-opt ${cb.maxLv?'active hi':''}" data-cbset="maxLv" data-val="1">9999</button>
 </div>
 </div>
 <div class="seg-item">
-<span class="seg-lbl">Class Mastery</span>
+<span class="seg-lbl">Class</span>
 <div class="seg">
 <button class="seg-opt ${!cb.maxClass?'active':''}" data-cbset="maxClass" data-val="0">None</button>
 <button class="seg-opt ${cb.maxClass?'active hi':''}" data-cbset="maxClass" data-val="1">Max</button>
 </div>
 </div>
 <div class="seg-item">
-<span class="seg-lbl">Power Seal</span>
+<span class="seg-lbl">Seal</span>
 <div class="seg">
-<button class="seg-opt ${!cb.maxSeal?'active':''}" data-cbset="maxSeal" data-val="0">None</button>
-<button class="seg-opt ${cb.maxSeal?'active hi':''}" data-cbset="maxSeal" data-val="1">Max (90M)</button>
+<button class="seg-opt ${!cb.maxSeal?'active':''}" data-cbset="maxSeal" data-val="0">0</button>
+<button class="seg-opt ${cb.maxSeal?'active hi':''}" data-cbset="maxSeal" data-val="1">90M</button>
 </div>
 </div>
 <div class="seg-item">
-<span class="seg-lbl">Juice Bar</span>
+<span class="seg-lbl">Juice</span>
 <div class="seg">
-<button class="seg-opt ${!cb.maxJuice?'active':''}" data-cbset="maxJuice" data-val="0">None</button>
-<button class="seg-opt ${cb.maxJuice?'active hi':''}" data-cbset="maxJuice" data-val="1">Max (50M)</button>
+<button class="seg-opt ${!cb.maxJuice?'active':''}" data-cbset="maxJuice" data-val="0">0</button>
+<button class="seg-opt ${cb.maxJuice?'active hi':''}" data-cbset="maxJuice" data-val="1">50M</button>
 </div>
 </div>
 </div>
@@ -810,29 +810,29 @@ ${itemIcon(ib.cat,'ev-ico')}
 <div class="seg-item">
 <span class="seg-lbl">Rarity</span>
 <div class="seg">
-<button class="seg-opt ${!ib.maxRarity?'active':''}" data-ibset="maxRarity" data-val="0">Default (0)</button>
-<button class="seg-opt ${ib.maxRarity?'active hi':''}" data-ibset="maxRarity" data-val="1">Max (100)</button>
+<button class="seg-opt ${!ib.maxRarity?'active':''}" data-ibset="maxRarity" data-val="0">0</button>
+<button class="seg-opt ${ib.maxRarity?'active hi':''}" data-ibset="maxRarity" data-val="1">100</button>
 </div>
 </div>
 <div class="seg-item">
-<span class="seg-lbl">Level</span>
+<span class="seg-lbl">Lv</span>
 <div class="seg">
-<button class="seg-opt ${!ib.maxLv?'active':''}" data-ibset="maxLv" data-val="0">Lv 0</button>
-<button class="seg-opt ${ib.maxLv?'active hi':''}" data-ibset="maxLv" data-val="1">Lv 500</button>
+<button class="seg-opt ${!ib.maxLv?'active':''}" data-ibset="maxLv" data-val="0">0</button>
+<button class="seg-opt ${ib.maxLv?'active hi':''}" data-ibset="maxLv" data-val="1">500</button>
 </div>
 </div>
 <div class="seg-item">
-<span class="seg-lbl">Kill Bonus</span>
+<span class="seg-lbl">KB</span>
 <div class="seg">
 <button class="seg-opt ${!ib.maxKb?'active':''}" data-ibset="maxKb" data-val="0">0</button>
-<button class="seg-opt ${ib.maxKb?'active hi':''}" data-ibset="maxKb" data-val="1">Max (1,000)</button>
+<button class="seg-opt ${ib.maxKb?'active hi':''}" data-ibset="maxKb" data-val="1">1,000</button>
 </div>
 </div>
 <div class="seg-item">
-<span class="seg-lbl">Dual Innocents</span>
+<span class="seg-lbl">Innocents</span>
 <div class="seg">
 <button class="seg-opt ${!ib.maxInn?'active':''}" data-ibset="maxInn" data-val="0">None</button>
-<button class="seg-opt ${ib.maxInn?'active hi':''}" data-ibset="maxInn" data-val="1">Max (8×50k)</button>
+<button class="seg-opt ${ib.maxInn?'active hi':''}" data-ibset="maxInn" data-val="1">Max</button>
 </div>
 </div>
 </div>

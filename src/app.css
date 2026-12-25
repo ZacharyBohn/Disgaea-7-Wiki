@@ -233,22 +233,26 @@ html,body{
 .tog.cyan{background:#0E2333;border-color:var(--cyan);color:var(--cyan)}
 .tog.gold{background:#29200C;border-color:var(--gold);color:var(--gold)}
 
-/* Two-option segmented toggles (both options always visible) */
-.seg-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:7px}
-.seg-item{display:flex;flex-direction:column;gap:3px}
-.seg-lbl{font-size:10.5px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.03em}
-.seg{
-  display:grid;grid-template-columns:1fr 1fr;
+/* Compact inline two-option segmented toggles */
+.seg-grid{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+.seg-item{
+  display:inline-flex;align-items:stretch;
   background:var(--bg);border:1px solid var(--line);border-radius:var(--r);
   overflow:hidden;
 }
+.seg-lbl{
+  display:inline-flex;align-items:center;padding:0 6px;
+  font-size:11px;font-weight:700;color:var(--mut);
+  background:var(--surf2);border-right:1px solid var(--sep);white-space:nowrap;
+}
+.seg{display:inline-flex}
 .seg-opt{
-  min-height:32px;background:transparent;border:0;color:var(--mut2);
-  font-size:12px;font-weight:700;cursor:pointer;padding:4px 6px;text-align:center;
-  transition:background .1s,color .1s;
+  min-height:28px;background:transparent;border:0;color:var(--mut2);
+  font-size:11.5px;font-weight:700;cursor:pointer;padding:3px 7px;text-align:center;
+  white-space:nowrap;transition:background .1s,color .1s;
 }
 .seg-opt:first-child{border-right:1px solid var(--sep)}
-.seg-opt.active{background:var(--surf2);color:var(--txt)}
+.seg-opt.active{background:#232B3E;color:var(--txt)}
 .seg-opt.active.hi{background:#122922;color:var(--grn)}
 
 input[type=text],select{
