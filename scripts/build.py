@@ -34,6 +34,7 @@ for fn, fn_min in [('index.html', min_html), ('app.css', min_css), ('app.js', mi
 
 shutil.copy2(os.path.join(SRC, 'manifest.webmanifest'), os.path.join(DST, 'manifest.webmanifest'))
 shutil.copy2(os.path.join(SRC, 'icons.webp'), os.path.join(DST, 'icons.webp'))
+shutil.copy2(os.path.join(SRC, 'item_icons.webp'), os.path.join(DST, 'item_icons.webp'))
 
 print("=== Production dist/ Bundle Sizes ===")
 tot_raw = tot_gz = 0

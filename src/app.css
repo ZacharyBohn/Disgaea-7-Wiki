@@ -242,6 +242,7 @@ input[type=range]{width:100%;accent-color:var(--red);margin:2px 0}
   width:26px;height:26px;
   background-image:url(icons.webp);background-size:400% 400%;background-repeat:no-repeat;
 }
+.d7it{background-image:url(item_icons.webp)}
 .ev-title-wrap{display:flex;align-items:center;gap:7px;min-width:0}
 .ev-ico{width:24px;height:24px}
 
