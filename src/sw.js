@@ -1,4 +1,4 @@
-const C='d7-wiki-v17';
+const C='d7-wiki-v18';
 const ASSETS=['./','./index.html','./app.css','./app.js','./icons.webp','./item_icons.webp','./favicon.png','./manifest.webmanifest','./d/e.json','./d/i.json','./d/p.json','./d/u.json'];
 self.addEventListener('install',e=>{
   e.waitUntil(caches.open(C).then(c=>c.addAll(ASSETS)).then(()=>self.skipWaiting()));

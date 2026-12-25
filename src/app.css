@@ -295,6 +295,7 @@ input[type=text],select{
   border:1px solid var(--sep);border-radius:var(--r);
 }
 .build-name-in:focus{border-color:var(--cyan);outline:0}
+.build-bar .btn{white-space:nowrap;flex:0 0 auto}
 
 /* Icons & Sprite Sheets */
 .ic-btn{

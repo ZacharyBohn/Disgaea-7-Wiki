@@ -220,6 +220,32 @@ function applyUnitDefaultEvilities(cb,forceReplace){
   cb.evInit=true;
   saveState();
 }
+function ensureItemInnateProp(ib){
+  if(!ib)return;
+  let inn=ib.innateProp;
+  if(inn===undefined&&DB.i){
+    const rec=DB.i.find(r=>r[3]===ib.baseName&&r[0]===ib.dim)||DB.i.find(r=>r[3]===ib.baseName);
+    inn=rec&&rec[6]?rec[6]:'';
+    if(!inn&&DB.p){
+      const pr=DB.p.find(p=>(p[3]||'').toLowerCase().split(/[,/]/).some(x=>x.trim()===ib.baseName.toLowerCase()));
+      if(pr)inn=pr[0];
+    }
+    ib.innateProp=inn;
+  }
+  ib.props=ib.props||[];
+  if(ib.innateProp&&!ib.props.includes(ib.innateProp)){
+    ib.props.unshift(ib.innateProp);
+    saveState();
+  }
+}
+function matchesQuery(haystack,q){
+  if(!q)return true;
+  const h=haystack.toLowerCase();
+  if(h.includes(q))return true;
+  const toks=q.split(/\s+/).filter(Boolean);
+  if(toks.length>1&&toks.every(t=>h.includes(t)))return true;
+  return h.replace(/\s+/g,'').includes(q.replace(/\s+/g,''));
+}
 
 let toastTimer;
 function toast(msg){
@@ -315,11 +341,24 @@ function calcCharBuildStats(cb){
   // In D7: Equipment stat multiplier = (Aptitude% + Mastery/200% for weapons + Rarity Match +5% per extra matching Epic) / 100
   const rarityMatch=Math.max(0,(epicCount-1)*5);
   const masteryBonus=cb.maxLv?200:0;
+  let beltBoost=0,weaponBoost=0,glassesBoost=0;
+  for(const e of cb.ev){
+    if(!e.on)continue;
+    const en=(e.name||'').toLowerCase();
+    if(en==='superhero belt')beltBoost+=200;
+    else if(en==='tyrant')weaponBoost+=50;
+    else if(en==="phantom's mask")glassesBoost+=20;
+  }
   const slotContrib=eqItems.map((it,sIdx)=>{
     if(!it)return [0,0,0,0,0,0,0,0];
     const ist=calcItemBuildStats(it).total;
     const mAdd=sIdx===0?masteryBonus:0;
-    return ist.map((v,i)=>Math.floor(v*((apts[i]+mAdd+rarityMatch)/100)));
+    const catL=(it.cat||'').toLowerCase();
+    let eqEvMult=1;
+    if(beltBoost&&catL.startsWith('belt'))eqEvMult+=beltBoost/100;
+    if(glassesBoost&&catL.startsWith('glass'))eqEvMult+=glassesBoost/100;
+    if(weaponBoost&&sIdx===0)eqEvMult+=weaponBoost/100;
+    return ist.map((v,i)=>Math.floor(v*((apts[i]+mAdd+rarityMatch)/100)*eqEvMult));
   });
 
   const eqTotal=[0,0,0,0,0,0,0,0];
@@ -478,7 +517,7 @@ async function render(resetMain=false,resetStrip=false){
     ctx.innerHTML='';
     await renderProperties(main,meta);
   }else if(S.tab==='b'){
-    await Promise.all([loadData('u'),loadData('e')]);
+    await Promise.all([loadData('u'),loadData('e'),loadData('p'),loadData('i')]);
     ctx.innerHTML=`<div class="subtabs">
       <button class="stab ${S.bSub==='c'?'active':''}" data-bsub="c">Character Build</button>
       <button class="stab ${S.bSub==='i'?'active':''}" data-bsub="i">Item Build</button>
@@ -491,6 +530,7 @@ async function render(resetMain=false,resetStrip=false){
       renderCharBuild(main);
     }else{
       const ib=getItemBuild();
+      ensureItemInnateProp(ib);
       title.textContent='Item Build';
       meta.textContent=ib.name;
       renderItemBuild(main);
@@ -533,7 +573,7 @@ async function renderEvilities(main,meta){
     if(S.evCat>0&&r[7]!==S.evCat)return false;
     if(S.evFlt==='fav'&&!favSet.has(r[0]))return false;
     if((S.evFlt==='0'||S.evFlt==='1'||S.evFlt==='2')&&String(r[2])!==S.evFlt)return false;
-    if(q&&!(r[0]+' '+r[3]+' '+r[4]+' '+r[5]).toLowerCase().includes(q))return false;
+    if(q&&!matchesQuery(r[0]+' '+r[3]+' '+r[4]+' '+r[5],q))return false;
     return true;
   });
 
@@ -560,11 +600,13 @@ async function renderEvilities(main,meta){
     return;
   }
 
+  const innateSet=new Set(cb.ev.filter(x=>x.innate).map(x=>x.name));
   html+='<div class="dlist">'+slice.map(({r,id})=>{
     const key='e_'+id;
     const open=S.expanded.has(key);
     const isFav=favSet.has(r[0]);
     const isEq=eqSet.has(r[0]);
+    const isInnate=innateSet.has(r[0]);
     const tc=r[2]===1?'t-gold':r[2]===2?'t-cyan':'t-mut';
     return `<div class="drow ${open?'open':''}" data-exp="${key}">
       <div class="dr-top">
@@ -587,7 +629,7 @@ async function renderEvilities(main,meta){
         <div class="src-line"><b>ID:</b> #${id+1} · <b>Source:</b> ${esc(r[3]||'Unknown')}</div>
         ${r[5]?`<div class="note">${esc(r[5])}</div>`:''}
         <div class="row-acts">
-          <button class="btn sm ${isEq?'':'pri'}" data-eq-ev="${id}">${isEq?'Unequip from '+esc(cb.name):'Equip to '+esc(cb.name)}</button>
+          ${isInnate?`<button class="btn sm gold" disabled>Default (Locked)</button>`:`<button class="btn sm ${isEq?'':'pri'}" data-eq-ev="${id}">${isEq?'Unequip from '+esc(cb.name):'Equip to '+esc(cb.name)}</button>`}
         </div>
       </div>`:''}
     </div>`;
@@ -610,7 +652,7 @@ async function renderItems(main,meta){
     if(S.itFlt==='g0'&&r[1]!==0)return false;
     if(S.itFlt==='g1'&&r[1]!==1)return false;
     if(S.itFlt==='g2'&&r[1]!==2)return false;
-    if(q&&!(r[3]+' '+catName+' '+(r[6]||'')+' '+(r[7]||'')).toLowerCase().includes(q))return false;
+    if(q&&!matchesQuery(r[3]+' '+catName+' '+(r[6]||'')+' '+(r[7]||''),q))return false;
     return true;
   });
 
@@ -698,14 +740,15 @@ async function renderItems(main,meta){
 
 // --- PROPERTIES TAB ---
 async function renderProperties(main,meta){
-  await loadData('p');
+  await Promise.all([loadData('p'),loadData('i')]);
   const q=S.q.trim().toLowerCase();
   const ib=getItemBuild();
+  ensureItemInnateProp(ib);
   const eqSet=new Set(ib.props||[]);
 
   let list=DB.p.map((r,idx)=>({r,id:idx})).filter(({r})=>{
     if((S.prFlt==='0'||S.prFlt==='2'||S.prFlt==='3')&&String(r[1])!==S.prFlt)return false;
-    if(q&&!(r[0]+' '+r[2]+' '+r[3]+' '+r[4]+' '+(r[5]||'')).toLowerCase().includes(q))return false;
+    if(q&&!matchesQuery(r[0]+' '+r[2]+' '+r[3]+' '+r[4]+' '+(r[5]||''),q))return false;
     return true;
   });
 
@@ -739,6 +782,7 @@ async function renderProperties(main,meta){
     const key='p_'+id;
     const open=S.expanded.has(key);
     const isEq=eqSet.has(r[0]);
+    const isInnate=ib.innateProp===r[0];
     const tc=r[1]===2?'t-gold':r[1]===3?'t-red':'t-mut';
     return `<div class="drow ${open?'open':''}" data-exp="${key}">
       <div class="dr-top">
@@ -756,7 +800,7 @@ async function renderProperties(main,meta){
         ${r[4]?`<div class="src-line"><b>Roll Pool:</b> ${esc(r[4])}</div>`:''}
         ${r[5]?`<div class="note">${esc(r[5])}</div>`:''}
         <div class="row-acts">
-          <button class="btn sm ${isEq?'':'pri'}" data-eq-prop="${id}">${isEq?'Remove from '+esc(ib.name):'Equip to '+esc(ib.name)}</button>
+          ${isInnate?`<button class="btn sm gold" disabled>Default (Locked)</button>`:`<button class="btn sm ${isEq?'':'pri'}" data-eq-prop="${id}">${isEq?'Remove from '+esc(ib.name):'Equip to '+esc(ib.name)}</button>`}
         </div>
       </div>`:''}
     </div>`;
@@ -775,7 +819,7 @@ function renderCharBuild(main){
     <div class="build-bar">
       <input type="text" id="cb-rename" class="build-name-in" value="${esc(cb.name)}" placeholder="Build name..." aria-label="Character build name">
       <button class="btn sm" id="cb-copy">Copy</button>
-      <button class="btn sm" id="cb-load">Load (${S.charBuilds.length})</button>
+      <button class="btn sm" id="cb-load">Load</button>
       <button class="btn sm cyan" id="cb-new">New</button>
     </div>
 
@@ -906,7 +950,7 @@ function renderCharBuild(main){
               <div class="dr-r">
                 ${e.innate?'<span class="t-gold" style="font-size:11px">Default</span>':`<span class="t-red mono">C${e.cost}</span>`}
                 <button class="btn sm" data-ev-tog="${idx}" title="Toggle active">${e.on?'On':'Off'}</button>
-                <button class="btn sm" data-ev-rm="${idx}" style="color:var(--red)" title="Remove">×</button>
+                ${e.innate?'':`<button class="btn sm" data-ev-rm="${idx}" style="color:var(--red)" title="Remove">×</button>`}
               </div>
             </div>
             ${desc?`<div class="dr-sub"><span class="dr-desc">${esc(desc)}</span></div>`:''}
@@ -926,7 +970,7 @@ function renderItemBuild(main){
     <div class="build-bar">
       <input type="text" id="ib-rename" class="build-name-in" value="${esc(ib.name)}" placeholder="Item build name..." aria-label="Item build name">
       <button class="btn sm" id="ib-copy">Copy</button>
-      <button class="btn sm" id="ib-load">Load (${S.itemBuilds.length})</button>
+      <button class="btn sm" id="ib-load">Load</button>
       <button class="btn sm cyan" id="ib-new">New</button>
     </div>
 
@@ -998,15 +1042,29 @@ function renderItemBuild(main){
     </div>
 
     <div class="card">
-      <div class="card-h">
+      <div class="card-h" style="margin-bottom:6px">
         <div class="card-t">Properties <span class="muted mono">${(ib.props||[]).length}/7</span></div>
         <button class="btn sm pri" id="ib-equip-prop">Equip Properties</button>
       </div>
-      <div class="toggle-row">
-        ${(ib.props||[]).length?(ib.props||[]).map((pn,idx)=>`<span class="ev-chip on">
-          ${esc(pn)} <span class="rm" data-ib-rmprop="${idx}" title="Remove">×</span>
-        </span>`).join(''):'<span class="muted">No properties equipped. Tap "Equip Properties" to add.</span>'}
-      </div>
+      ${(ib.props||[]).length?`<div class="dlist">
+        ${(ib.props||[]).map((pn,idx)=>{
+          const rec=(DB.p||[]).find(r=>r[0]===pn);
+          const desc=rec?rec[2]:'';
+          const tier=rec?rec[1]:0;
+          const isInnate=ib.innateProp===pn;
+          const tc=tier===2?'t-gold':tier===3?'t-red':'t-mut';
+          return `<div class="drow" style="cursor:default">
+            <div class="dr-top">
+              <div class="dr-l"><span class="dr-name">${esc(pn)}</span></div>
+              <div class="dr-r">
+                ${isInnate?'<span class="t-gold" style="font-size:11px">Default</span>':`<span class="${tc}" style="font-size:11px">${PR_TIERS[tier]||'Common'}</span>`}
+                ${isInnate?'':`<button class="btn sm" data-ib-rmprop="${idx}" style="color:var(--red)" title="Remove">×</button>`}
+              </div>
+            </div>
+            ${desc?`<div class="dr-sub no-ico"><span class="dr-desc">${esc(desc)}</span></div>`:''}
+          </div>`;
+        }).join('')}
+      </div>`:'<span class="muted">No properties equipped. Tap "Equip Properties" to add.</span>'}
     </div>
   `;
 }
@@ -1123,13 +1181,14 @@ function renderModal(){
       const target=DB.i[m.targetIdx];
       const keep=new Set(m.keepProps||[]);
       const innate=target[6]||'';
+      const selectable=(ib.props||[]).filter(pn=>pn!==ib.innateProp);
       root.innerHTML=`<div class="modal-bg" data-close-modal="1">
         <div class="modal-sheet">
           <div class="modal-h"><h3>Select Properties to Keep</h3><button class="btn sm" data-close-modal="1">Cancel</button></div>
           <div class="modal-body">
-            <div class="muted" style="margin-bottom:6px">Reincarnating into <b>${esc(target[3])}</b>${innate?` (Innate: <span class="t-cyan">${esc(innate)}</span>)`:''}. Pick properties to carry over (max 7 total):</div>
+            <div class="muted" style="margin-bottom:6px">Reincarnating into <b>${esc(target[3])}</b>${innate?` (Default: <span class="t-gold">${esc(innate)}</span>)`:''}. Pick non-default properties to carry over (max 7 total):</div>
             <div class="toggle-row" style="margin-bottom:10px">
-              ${(ib.props||[]).length?(ib.props||[]).map(pn=>`<button class="tog ${keep.has(pn)?'on':''}" data-reinc-keep="${esc(pn)}">${keep.has(pn)?'✓ ':'○ '}${esc(pn)}</button>`).join(''):'<span class="muted">No existing properties to carry over.</span>'}
+              ${selectable.length?selectable.map(pn=>`<button class="tog ${keep.has(pn)?'on':''}" data-reinc-keep="${esc(pn)}">${keep.has(pn)?'✓ ':'○ '}${esc(pn)}</button>`).join(''):'<span class="muted">No custom properties to carry over.</span>'}
             </div>
             <button class="btn pri" style="width:100%" id="m-reinc-confirm-diff">Confirm Reincarnation (90% Carry-Over)</button>
           </div>
@@ -1183,8 +1242,9 @@ function renderModal(){
 function createItemBuildFromRow(r){
   const st=r[5]||[];
   const base=STATS.map((_,i)=>st[i]||0);
-  const props=r[6]?[r[6]]:[];
-  return makeDefaultItemBuild({
+  const inn=r[6]||'';
+  const props=inn?[inn]:[];
+  const nb=makeDefaultItemBuild({
     name:r[3],
     baseName:r[3],
     dim:r[0],
@@ -1194,8 +1254,11 @@ function createItemBuildFromRow(r){
     mv:st[8]||0,
     jm:st[9]||0,
     crt:st[10]||0,
+    innateProp:inn||undefined,
     props
   });
+  ensureItemInnateProp(nb);
+  return nb;
 }
 
 // --- EVENTS ---
@@ -1430,7 +1493,7 @@ $('#modal-root').addEventListener('click',e=>{
     const ib=getItemBuild();
     S.modal.targetIdx=+t.dataset.reincTarget;
     S.modal.step='props';
-    S.modal.keepProps=(ib.props||[]).slice(0,6);
+    S.modal.keepProps=(ib.props||[]).filter(pn=>pn!==ib.innateProp).slice(0,6);
     renderModal();return;
   }
   if(t.dataset.reincKeep){
@@ -1450,9 +1513,10 @@ $('#modal-root').addEventListener('click',e=>{
     ib.dim=target[0];ib.rank=target[4]||0;ib.cat=DB.cats[target[2]]||'Item';
     ib.base=STATS.map((_,i)=>st[i]||0);
     ib.mv=st[8]||0;ib.jm=st[9]||0;ib.crt=st[10]||0;
-    const props=[...(S.modal.keepProps||[])];
-    if(target[6]&&!props.includes(target[6]))props.unshift(target[6]);
-    ib.props=props.slice(0,7);
+    ib.innateProp=undefined;
+    ib.props=(S.modal.keepProps||[]).slice(0,7);
+    ensureItemInnateProp(ib);
+    ib.props=ib.props.slice(0,7);
     ib.reinc=(ib.reinc||0)+1;
     S.modal=null;saveState();renderModal();render();toast(`Reincarnated into ${target[3]} (#${ib.reinc})`);return;
   }
