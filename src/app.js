@@ -203,6 +203,23 @@ function getUnit(name){
   if(!DB.u)return ['Warrior','6☆ Battle Master',1,[39,26,25,25,11,14,18,13],[140,80,140,140,80,100,125,90],[4,0,20,1,2,5,6],[-20,20,20,0,-10,20,-40,20],[0,0,-50,0]];
   return DB.u.find(u=>u[0]===name)||DB.u.find(u=>u[0]==='Warrior')||DB.u[0];
 }
+function getUnitDefaultEvilities(unitName){
+  if(!DB.e)return [];
+  const norm=(unitName||'').trim().toLowerCase().replace('siciliy','sicily');
+  return DB.e.filter(r=>(r[2]===1||r[2]===2)&&(r[3]||'').trim().toLowerCase()===norm)
+    .map(r=>({name:r[0],cost:r[1],type:r[2],on:true,fx:r[6]||{},innate:true}));
+}
+function applyUnitDefaultEvilities(cb,forceReplace){
+  if(!DB.e||!cb)return;
+  if(!forceReplace&&cb.evInit)return;
+  const defs=getUnitDefaultEvilities(cb.unit);
+  const kept=forceReplace?cb.ev.filter(e=>!e.innate):cb.ev.slice();
+  const existing=new Set(kept.map(e=>e.name));
+  const toAdd=defs.filter(d=>!existing.has(d.name));
+  cb.ev=[...toAdd,...kept];
+  cb.evInit=true;
+  saveState();
+}
 
 let toastTimer;
 function toast(msg){
@@ -461,13 +478,14 @@ async function render(resetMain=false,resetStrip=false){
     ctx.innerHTML='';
     await renderProperties(main,meta);
   }else if(S.tab==='b'){
-    await loadData('u');
+    await Promise.all([loadData('u'),loadData('e')]);
     ctx.innerHTML=`<div class="subtabs">
       <button class="stab ${S.bSub==='c'?'active':''}" data-bsub="c">Character Build</button>
       <button class="stab ${S.bSub==='i'?'active':''}" data-bsub="i">Item Build</button>
     </div>`;
     if(S.bSub==='c'){
       const cb=getCharBuild();
+      applyUnitDefaultEvilities(cb,false);
       title.textContent='Character Build';
       meta.textContent=cb.name;
       renderCharBuild(main);
@@ -879,7 +897,7 @@ function renderCharBuild(main){
       </div>
       <div class="toggle-row">
         ${cb.ev.length?cb.ev.map((e,idx)=>`<span class="ev-chip ${e.on?'on':'off'}" data-ev-tog="${idx}">
-          ${esc(e.name)} <span class="muted mono">C${e.cost}</span>
+          ${esc(e.name)} ${e.innate?'<span class="t-gold" style="font-size:10.5px;font-weight:700">Default</span>':`<span class="muted mono">C${e.cost}</span>`}
           <span class="rm" data-ev-rm="${idx}" title="Remove">×</span>
         </span>`).join(''):'<span class="muted">No evilities equipped yet. Tap "Equip Evilities" to add.</span>'}
       </div>
@@ -1308,6 +1326,7 @@ $('#main').addEventListener('click',e=>{
     if(t.id==='cb-load'){S.modal={type:'loadChar'};renderModal();return;}
     if(t.id==='cb-new'){
       const nb=makeDefaultCharBuild({name:'Male Warrior #'+(S.charBuilds.length+1)});
+      applyUnitDefaultEvilities(nb,true);
       S.charBuilds.unshift(nb);S.selCharId=nb.id;S.selSlot=-1;saveState();render(true);toast('Created new Character Build');return;
     }
 
@@ -1366,6 +1385,7 @@ $('#modal-root').addEventListener('click',e=>{
     const cb=getCharBuild();
     cb.unit=t.dataset.pickUnit;
     if(cb.name.startsWith('Male Warrior')||DB.u.some(u=>u[0]===cb.name))cb.name=t.dataset.pickUnit;
+    applyUnitDefaultEvilities(cb,true);
     S.modal=null;saveState();renderModal();render();return;
   }
   if(t.dataset.jumpItems!==undefined){
