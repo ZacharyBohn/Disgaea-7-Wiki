@@ -289,6 +289,12 @@ input[type=text],select{
 .build-bar-name{flex:1 1 auto;min-width:0}
 .build-bar-name .lbl{font-size:10px;color:var(--mut);text-transform:uppercase;font-weight:700}
 .build-bar-name .val{font-size:13.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.build-name-in{
+  flex:1 1 auto;min-width:0;min-height:32px !important;padding:3px 7px !important;
+  font-size:16px !important;font-weight:700;background:var(--bg);color:var(--txt);
+  border:1px solid var(--sep);border-radius:var(--r);
+}
+.build-name-in:focus{border-color:var(--cyan);outline:0}
 
 /* Icons & Sprite Sheets */
 .ic-btn{
