@@ -230,15 +230,30 @@ player_notes_map = {
     'play a game': 'Leaves target at 1 HP—useful for setting up captures, kills, or D-Merits.',
     'i can reach real far': '+9 Magic Range, -75% Magic Damage—great for map-wide buff/debuff/utility casting.'
 }
-tier_map = {'Common': 0, 'Rare': 1, 'Legendary': 2, 'Unique': 3}
+# Extract exact Gold/Rare property flags (FFFFF2CC fill) from niantic_d7_v17.xlsx
+wb_p = openpyxl.load_workbook('/home/antigravity/disgaea7_data/raw/niantic_d7_v17.xlsx', data_only=True)
+ws_p = wb_p['Item Properties']
+gold_props = set()
+for row in ws_p.iter_rows(min_row=2):
+    c = row[0]
+    if c.value and c.fill and c.fill.fgColor and c.fill.fgColor.rgb == 'FFFFF2CC':
+        gold_props.add(str(c.value).strip().lower())
+wb_p.close()
+
+# Tier codes: 0=Common, 2=Gold/Rare, 3=Unique/Innate
 pr_raw = json.load(open(f'{SRC}/item_properties.json', encoding='utf-8'))
 pr_out = []
 for p in pr_raw:
     nm = p['name'].strip()
-    tc = tier_map.get(p.get('tier'), 0)
     desc = (p.get('description') or '').strip()
     inn = (p.get('innate_items') or '').strip()
     pool = (p.get('item_pool') or '').strip()
+    if nm.lower() in gold_props:
+        tc = 2
+    elif inn and not pool and not p.get('roll_rates_by_type'):
+        tc = 3
+    else:
+        tc = 0
     pnote = player_notes_map.get(nm.lower(), '')
     if not pnote and p.get('notes'):
         pnote = p['notes'].strip()

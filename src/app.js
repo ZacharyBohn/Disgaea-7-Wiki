@@ -373,13 +373,21 @@ function calcBuild(){
   return {tgt,uSlots,cSlots,eqMult,eqAtk,finalBase,dispAtk,uncappedAtk,stPct,spellBuff,netDebuff,apPct,apCapped,dmPct,crPct:Math.min(100,crPct),cdPct,critMult,dmgBracket,perHit,totalHits,totalDmg,activeFx,diags};
 }
 
-// --- RENDERING ---
-async function render(){
+// --- RENDERING (preserves all horizontal & vertical scroll positions!) ---
+async function render(resetMain=false,resetStrip=false){
   const main=$('#main');
   const ctx=$('#ctx-bar');
   const title=$('#page-title');
   const meta=$('#tb-meta');
   const qEl=$('#q');
+
+  // Capture all scroll positions before DOM update
+  const prevMainY=main.scrollTop;
+  const savedX={};
+  for(const sel of ['.ico-strip','.chip-row','.subtabs','.act-row']){
+    const el=ctx.querySelector(sel);
+    if(el)savedX[sel]=el.scrollLeft;
+  }
 
   document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t.dataset.tab===S.tab));
   $('#filter-btn').classList.toggle('active',S.filterOpen);
@@ -407,6 +415,14 @@ async function render(){
     renderItemDock(ctx);
     renderItem(main,meta);
   }
+
+  // Restore all horizontal scroll positions (except ico-strip when switching sub-tabs)
+  for(const [sel,x] of Object.entries(savedX)){
+    if(resetStrip && sel==='.ico-strip')continue;
+    const el=ctx.querySelector(sel);
+    if(el)el.scrollLeft=x;
+  }
+  main.scrollTop=resetMain?0:prevMainY;
 }
 
 // --- CODEX ---
@@ -431,7 +447,7 @@ function renderCodexDock(ctx){
   const flts={
     e:[['all','All Types'],['u','Unique'],['c3','Cost ≤3'],['ap','ATK Pow'],['dm','DMG %'],['st','Stats %']],
     i:[['all','All'],['car','Carnage'],['nor','Normal'],['r40','R40'],['w','Weapon'],['a','Accessory']],
-    p:[['all','All'],['gold','Legendary'],['note','Player Notes'],['inn','Innate']],
+    p:[['all','All'],['gold','Gold / Rare'],['com','Common'],['uniq','Unique']],
     u:[['all','All'],['hm','Hell Mode'],['jm','Jumbility']],
     f:[]
   }[S.sub]||[];
@@ -549,8 +565,8 @@ async function renderCodex(main,meta){
   }else if(S.sub==='p'){
     rows=DB.p.filter(r=>{
       if(S.flt==='gold'&&r[1]!==2)return false;
-      if(S.flt==='note'&&!r[5])return false;
-      if(S.flt==='inn'&&!r[3])return false;
+      if(S.flt==='com'&&r[1]!==0)return false;
+      if(S.flt==='uniq'&&r[1]!==3&&!r[3])return false;
       if(q && !(r[0].toLowerCase().includes(q)||r[2].toLowerCase().includes(q)||(r[3]&&r[3].toLowerCase().includes(q))||(r[5]&&r[5].toLowerCase().includes(q))))return false;
       return true;
     });
@@ -564,12 +580,13 @@ async function renderCodex(main,meta){
       const id='p_'+(start+idx)+'_'+r[0];
       const exp=S.expanded.has(id);
       const tCls=r[1]===2?'t-gold':(r[1]===3?'t-cyan':'t-mut');
+      const tLbl=r[1]===2?'Gold':(r[1]===3?'Unique':'Common');
       return `<div class="drow ${exp?'open':''}" data-exp="${esc(id)}">
         <div class="dr-top">
           <div class="dr-l"><span class="dr-name">${esc(r[0])}</span>${r[3]?`<span class="dr-meta">· ${esc(r[3])}</span>`:''}</div>
-          <div class="dr-r"><span class="${tCls}">${PR_TIERS[r[1]]||'Trait'}</span><span class="chev">›</span></div>
+          <div class="dr-r"><span class="${tCls}">${tLbl}</span><span class="chev">›</span></div>
         </div>
-        <div class="dr-sub no-ico"><span class="dr-desc">${esc(r[2])}</span>${r[5]?`<span class="t-cyan" style="font-size:11px;font-weight:700">Note</span>`:''}</div>
+        <div class="dr-sub no-ico"><span class="dr-desc">${esc(r[2])}</span></div>
         ${exp?`<div class="dr-exp no-ico">${r[5]?`<div class="note">${esc(r[5])}</div>`:''}${r[4]?`<div class="src-line">Pool: ${esc(r[4])}</div>`:''}<div class="row-acts"><button class="btn pri sm" data-add-prop="${esc(r[0])}">+ Add to Weapon</button></div></div>`:''}
       </div>`;
     }).join('')+'</div>'+renderPager(total);
@@ -610,14 +627,38 @@ function renderBuildDock(ctx){
     <button class="abtn" id="b-reset">Reset</button>
   </div>`;
 }
-function renderBuild(main,meta){
-  const r=calcBuild();
-  meta.textContent=`Slots ${r.uSlots}/3 U · ${r.cSlots}/24 C`;
+function buildOutHtml(r){
   const atkPct=Math.min(100,r.dispAtk/99999999*100);
   const apBar=Math.min(100,r.apCapped/2000*100);
   const dmBar=Math.min(100,(r.dmgBracket-1)/20*100);
+  return `<div class="hero-sub">ESTIMATED DAMAGE DEALT (${r.totalHits}× HIT${r.totalHits>1?'S':''}) · vs ${esc(r.tgt.name)}</div>
+    <div class="hero-num mono">${fmtFull(r.totalDmg)}</div>
+    <div class="muted mono">${fmtFull(r.perHit)} per hit · Equip Mult ${(r.eqMult*100).toFixed(0)}% · Base ATK ${fmt(r.finalBase)}</div>
+    <div class="meter">
+      <div class="meter-h"><span>Displayed ATK</span><span class="mono ${r.dispAtk>=99999999?'b gold':''}">${fmtFull(r.dispAtk)} / 99.9M</span></div>
+      <div class="bar-bg"><div class="bar-fill bar-gold" style="width:${atkPct}%"></div></div>
+    </div>
+    <div class="meter">
+      <div class="meter-h"><span>Attack Power</span><span class="mono">+${r.apPct}% / +2,000%</span></div>
+      <div class="bar-bg"><div class="bar-fill bar-red" style="width:${apBar}%"></div></div>
+    </div>
+    <div class="meter">
+      <div class="meter-h"><span>Damage Bracket (Dmg×Crit×Res)</span><span class="mono">${r.dmgBracket.toFixed(2)}× / 21.0×</span></div>
+      <div class="bar-bg"><div class="bar-fill bar-cyan" style="width:${dmBar}%"></div></div>
+    </div>
+    <div class="badges" style="margin-top:8px">
+      <span class="b gold">Crit ${r.crPct}% (${r.critMult.toFixed(2)}×)</span>
+      <span class="b grn">Buffs +${r.spellBuff}%</span>
+      <span class="b red">Debuff -${r.netDebuff}%</span>
+      <span class="b cyan">Stats +${r.stPct}%</span>
+      ${r.activeFx.slice(0,4).map(x=>`<span class="b">${esc(x)}</span>`).join('')}
+    </div>
+    ${r.diags.map(d=>`<div class="diag">${esc(d)}</div>`).join('')}`;
+}
+function renderBuild(main,meta){
+  const r=calcBuild();
+  meta.textContent=`Slots ${r.uSlots}/3 U · ${r.cSlots}/24 C`;
 
-  // Quick search results inside Build Lab if user typed in bottom search bar
   let searchAdd='';
   const q=S.q.trim().toLowerCase();
   if(q && DB.e){
@@ -631,33 +672,7 @@ function renderBuild(main,meta){
   main.innerHTML=`${searchAdd}
   <div class="two-col">
     <div>
-      <div class="card">
-        <div class="hero-sub">ESTIMATED DAMAGE DEALT (${r.totalHits}× HIT${r.totalHits>1?'S':''}) · vs ${esc(r.tgt.name)}</div>
-        <div class="hero-num mono">${fmtFull(r.totalDmg)}</div>
-        <div class="muted mono">${fmtFull(r.perHit)} per hit · Equip Mult ${(r.eqMult*100).toFixed(0)}% · Base ATK ${fmt(r.finalBase)}</div>
-
-        <div class="meter">
-          <div class="meter-h"><span>Displayed ATK</span><span class="mono ${r.dispAtk>=99999999?'b gold':''}">${fmtFull(r.dispAtk)} / 99.9M</span></div>
-          <div class="bar-bg"><div class="bar-fill bar-gold" style="width:${atkPct}%"></div></div>
-        </div>
-        <div class="meter">
-          <div class="meter-h"><span>Attack Power</span><span class="mono">+${r.apPct}% / +2,000%</span></div>
-          <div class="bar-bg"><div class="bar-fill bar-red" style="width:${apBar}%"></div></div>
-        </div>
-        <div class="meter">
-          <div class="meter-h"><span>Damage Bracket (Dmg×Crit×Res)</span><span class="mono">${r.dmgBracket.toFixed(2)}× / 21.0×</span></div>
-          <div class="bar-bg"><div class="bar-fill bar-cyan" style="width:${dmBar}%"></div></div>
-        </div>
-
-        <div class="badges" style="margin-top:8px">
-          <span class="b gold">Crit ${r.crPct}% (${r.critMult.toFixed(2)}×)</span>
-          <span class="b grn">Buffs +${r.spellBuff}%</span>
-          <span class="b red">Debuff -${r.netDebuff}%</span>
-          <span class="b cyan">Stats +${r.stPct}%</span>
-          ${r.activeFx.slice(0,4).map(x=>`<span class="b">${esc(x)}</span>`).join('')}
-        </div>
-        ${r.diags.map(d=>`<div class="diag">${esc(d)}</div>`).join('')}
-      </div>
+      <div class="card" id="b-out">${buildOutHtml(r)}</div>
 
       <div class="card">
         <div class="sec-h"><h2>Target &amp; Combat Conditions</h2></div>
@@ -669,7 +684,7 @@ function renderBuild(main,meta){
         ${S.b.targetId==='cust'?`<div class="ctrl-row"><label>Target DEF</label><input id="b-cdef" type="number" value="${S.b.customDef}" step="5000000" style="width:130px"></div>
         <div class="ctrl-row"><label>Target Res %</label><input id="b-cres" type="number" value="${S.b.customRes}" min="-99" max="99" style="width:80px"></div>`:''}
         <div class="ctrl-row"><label>Skill Power %</label><input id="b-smod" type="number" value="${S.b.skillMod}" min="50" max="500" step="10" style="width:80px"></div>
-        <div class="ctrl-row"><label>Spell Buffs (+${S.b.spellBuff}% / 200%)</label><input id="b-buff" type="range" min="0" max="200" step="10" value="${S.b.spellBuff}" style="width:140px"></div>
+        <div class="ctrl-row"><label>Spell Buffs (<span id="b-buff-lbl">+${S.b.spellBuff}%</span> / 200%)</label><input id="b-buff" type="range" min="0" max="200" step="10" value="${S.b.spellBuff}" style="width:140px"></div>
         <div class="toggle-row">
           <button class="tog ${S.b.isCrit?'on':''}" id="b-crit">Critical Hit: ${S.b.isCrit?'ON':'OFF'}</button>
           <button class="tog ${S.b.fromBehind?'on':''}" id="b-back">Attack Behind: ${S.b.fromBehind?'ON':'OFF'}</button>
@@ -718,6 +733,26 @@ function renderCharDock(ctx){
     <button class="abtn" id="c-rst">Reset</button>
   </div>`;
 }
+function charOutHtml(r){
+  const maxBar=50000000;
+  return `<div class="badges" style="margin-top:0;margin-bottom:8px">
+    <span class="b red mono">Reincarnations: ${S.c.reinc}</span>
+    <span class="b cyan mono">Stored Lv: ${fmtFull(S.c.storedLv)}</span>
+    <span class="b gold mono">Bonus Pts: ${r.geniusPts}</span>
+    <span class="b grn mono">${r.left===0?'10M CAPPED!':'~'+r.left+' left to 10M'}</span>
+  </div>
+  <div class="sec-h"><h2>Stat Breakdown (Lv.9999)</h2><span class="muted">LvUp · Ext · Seal</span></div>
+  ${STATS.map((k,i)=>{
+    const lu=r.lvUp[i],ex=S.c.extracts,sl=S.c.seal,tot=lu+ex+sl;
+    const p1=Math.min(100,lu/maxBar*100),p2=Math.min(100-p1,ex/maxBar*100),p3=Math.min(100-p1-p2,sl/maxBar*100);
+    return `<div class="stat-bar-row">
+      <span class="mono" style="font-weight:700">${k}</span>
+      <div class="bar-bg"><div class="bar-fill bar-red" style="width:${p1}%"></div><div class="bar-fill bar-cyan" style="width:${p2}%"></div><div class="bar-fill bar-gold" style="width:${p3}%"></div></div>
+      <span class="mono" style="text-align:right">${fmt(tot)}</span>
+    </div>`;
+  }).join('')}
+  <div class="src-line mono">Focus (${S.c.focus}) Level-Up: <b>${fmtFull(r.lvUp[r.focusIdx])}</b> / 10,000,000 · Equip Mult: <b>${r.maxApt+215}%</b></div>`;
+}
 function renderChar(main,meta){
   const r=calcCharSim();
   meta.textContent=`Reinc #${S.c.reinc} · ${r.geniusPts} Pts`;
@@ -730,33 +765,9 @@ function renderChar(main,meta){
         hits.map(u=>`<button class="btn sm" data-sim-unit="${esc(u[0])}">${esc(u[0])}</button>`).join('')+'</div></div>';
     }
   }
-  const maxBar=50000000;
   main.innerHTML=`${unitPick}
   <div class="two-col">
-    <div class="card">
-      <div class="badges" style="margin-top:0;margin-bottom:8px">
-        <span class="b red mono">Reincarnations: ${S.c.reinc}</span>
-        <span class="b cyan mono">Stored Lv: ${fmtFull(S.c.storedLv)}</span>
-        <span class="b gold mono">Bonus Pts: ${r.geniusPts}</span>
-        <span class="b grn mono">${r.left===0?'10M CAPPED!':'~'+r.left+' left to 10M'}</span>
-      </div>
-      <div class="sec-h"><h2>Stat Breakdown (Lv.9999)</h2><span class="muted">LvUp · Ext · Seal</span></div>
-      ${STATS.map((k,i)=>{
-        const lu=r.lvUp[i];
-        const ex=i<2?S.c.extracts:S.c.extracts;
-        const sl=i<2?S.c.seal:S.c.seal;
-        const tot=lu+ex+sl;
-        const p1=Math.min(100,lu/maxBar*100);
-        const p2=Math.min(100-p1,ex/maxBar*100);
-        const p3=Math.min(100-p1-p2,sl/maxBar*100);
-        return `<div class="stat-bar-row">
-          <span class="mono" style="font-weight:700">${k}</span>
-          <div class="bar-bg"><div class="bar-fill bar-red" style="width:${p1}%"></div><div class="bar-fill bar-cyan" style="width:${p2}%"></div><div class="bar-fill bar-gold" style="width:${p3}%"></div></div>
-          <span class="mono" style="text-align:right">${fmt(tot)}</span>
-        </div>`;
-      }).join('')}
-      <div class="src-line mono">Focus (${S.c.focus}) Level-Up: <b>${fmtFull(r.lvUp[r.focusIdx])}</b> / 10,000,000 · Equip Mult: <b>${r.maxApt+215}%</b></div>
-    </div>
+    <div class="card" id="c-out">${charOutHtml(r)}</div>
 
     <div class="card">
       <div class="sec-h"><h2>Leveling &amp; Growth Settings</h2></div>
@@ -770,10 +781,10 @@ function renderChar(main,meta){
       <div class="toggle-row" style="margin-bottom:8px">
         <button class="tog ${S.c.allSub?'on':''}" id="c-sub">All Subclasses 6★ (+1,000 Base)</button>
         <button class="tog ${S.c.overlord?'on':''}" id="c-ovl">Overlord Guard (+100%)</button>
+        <button class="tog ${S.c.extracts>0?'on':''}" id="c-ext-tog">Juice Bar Extracts (+10M)</button>
+        <button class="tog ${S.c.seal>0?'on':''}" id="c-seal-tog">Seal of Power (+30M)</button>
       </div>
-      <div class="ctrl"><label>Extra Growth Evilities (+${S.c.extraGrowth}%)</label><input id="c-eg" type="range" min="0" max="200" step="10" value="${S.c.extraGrowth}"></div>
-      <div class="ctrl"><label>Juice Bar Extracts (${fmt(S.c.extracts)} / 10M)</label><input id="c-ext" type="range" min="0" max="10000000" step="1000000" value="${S.c.extracts}"></div>
-      <div class="ctrl"><label>Seal of Power (${fmt(S.c.seal)} / 30M)</label><input id="c-seal" type="range" min="0" max="30000000" step="2500000" value="${S.c.seal}"></div>
+      <div class="ctrl"><label>Extra Growth Evilities (<span id="c-eg-lbl">+${S.c.extraGrowth}%</span>)</label><input id="c-eg" type="range" min="0" max="200" step="10" value="${S.c.extraGrowth}"></div>
     </div>
   </div>`;
 }
@@ -788,15 +799,46 @@ function renderItemDock(ctx){
     <button class="abtn" id="i-rst">Reset</button>
   </div>`;
 }
-function renderItem(main,meta){
-  const it=S.it;
-  const st=calcItemStats(it);
+function itemOutHtml(it,st){
   const f=st.out[it.focusIdx];
   const avgLv=estEnemyLv(it.dim,it.rank,it.lv,it.starsY,it.superIW);
   const delta=it.prevStat!==null?(f.total-it.prevStat):0;
+  const pts=[];
+  for(let k=0;k<=10;k++){
+    const lv=k*10000000;
+    const y=56-(calcKillBonus(lv)/400)*50;
+    pts.push(`${k*28},${y.toFixed(1)}`);
+  }
+  const cx=Math.min(280,(it.totalKillLv/99999999)*280);
+  const cy=56-(st.kb/400)*50;
+  return `<div class="card-h">
+    <div><div class="ev-title-wrap">${itemIcon(it.cat||'Sword','ev-ico')}<div class="card-t">${esc(it.name)}</div></div>
+      <div class="badges"><span class="b ${it.dim?'red':''}">${it.dim?'Carnage':'Normal'} R${it.rank}</span><span class="b gold">Reinc #${it.reincCount}</span><span class="b cyan">Mult ${st.totalMult.toFixed(2)}×</span></div>
+    </div>
+    <span class="b mono">${fmt(st.itemPts)} IP</span>
+  </div>
+  <div class="hero-num mono" style="margin-top:8px">${fmtFull(f.total)} <span style="font-size:13px;color:var(--mut)">${STATS[it.focusIdx]}</span></div>
+  ${delta!==0?`<div class="mono" style="font-size:12px;color:${delta>0?'var(--grn)':'var(--red)'}">${delta>0?'+':''}${fmtFull(delta)} from last action</div>`:''}
+  <div class="sgrid mono" style="margin-top:8px">
+    <div class="sbox"><span class="k">Active</span><span class="v">${fmt(f.active)}</span></div>
+    <div class="sbox"><span class="k">Inherited</span><span class="v">${fmt(f.inherited)}</span></div>
+    <div class="sbox"><span class="k">Innocents</span><span class="v">${fmt(f.flat)}</span></div>
+    <div class="sbox"><span class="k">Kill Bonus</span><span class="v">${st.kb} / 400</span></div>
+  </div>
+  <div style="margin-top:10px">
+    <div class="meter-h"><span>Kill Bonus Curve (${fmt(it.totalKillLv)} / 99.9M kill lv)</span><span class="mono">Est Enemy Lv.${avgLv}</span></div>
+    <svg viewBox="0 0 284 62" width="100%" height="62" style="background:#0B0D14;border:1px solid #1E2436;border-radius:3px">
+      <polyline fill="none" stroke="#38BDF8" stroke-width="2" points="${pts.join(' ')}"/>
+      <circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="4" fill="#F4B942"/>
+    </svg>
+  </div>`;
+}
+function renderItem(main,meta){
+  const it=S.it;
+  const st=calcItemStats(it);
+  const avgLv=estEnemyLv(it.dim,it.rank,it.lv,it.starsY,it.superIW);
   meta.textContent=`KB ${st.kb}/400 · ${st.totalMult.toFixed(1)}×`;
 
-  // Quick item search inside Item Sim
   let pick='';
   const q=S.q.trim().toLowerCase();
   if(q && DB.i){
@@ -807,42 +849,9 @@ function renderItem(main,meta){
     }
   }
 
-  // Mini SVG Kill Bonus curve
-  const pts=[];
-  for(let k=0;k<=10;k++){
-    const lv=k*10000000;
-    const y=56-(calcKillBonus(lv)/400)*50;
-    pts.push(`${k*28},${y.toFixed(1)}`);
-  }
-  const cx=Math.min(280,(it.totalKillLv/99999999)*280);
-  const cy=56-(st.kb/400)*50;
-
   main.innerHTML=`${pick}
   <div class="two-col">
-    <div class="card">
-      <div class="card-h">
-        <div><div class="ev-title-wrap">${itemIcon(it.cat||'Sword','ev-ico')}<div class="card-t">${esc(it.name)}</div></div>
-          <div class="badges"><span class="b ${it.dim?'red':''}">${it.dim?'Carnage':'Normal'} R${it.rank}</span><span class="b gold">Reinc #${it.reincCount}</span><span class="b cyan">Mult ${st.totalMult.toFixed(2)}×</span></div>
-        </div>
-        <span class="b mono">${fmt(st.itemPts)} IP</span>
-      </div>
-      <div class="hero-num mono" style="margin-top:8px">${fmtFull(f.total)} <span style="font-size:13px;color:var(--mut)">${STATS[it.focusIdx]}</span></div>
-      ${delta!==0?`<div class="mono" style="font-size:12px;color:${delta>0?'var(--grn)':'var(--red)'}">${delta>0?'+':''}${fmtFull(delta)} from last action</div>`:''}
-      <div class="sgrid mono" style="margin-top:8px">
-        <div class="sbox"><span class="k">Active</span><span class="v">${fmt(f.active)}</span></div>
-        <div class="sbox"><span class="k">Inherited</span><span class="v">${fmt(f.inherited)}</span></div>
-        <div class="sbox"><span class="k">Innocents</span><span class="v">${fmt(f.flat)}</span></div>
-        <div class="sbox"><span class="k">Kill Bonus</span><span class="v">${st.kb} / 400</span></div>
-      </div>
-
-      <div style="margin-top:10px">
-        <div class="meter-h"><span>Kill Bonus Curve (${fmt(it.totalKillLv)} / 99.9M kill lv)</span><span class="mono">Est Enemy Lv.${avgLv}</span></div>
-        <svg viewBox="0 0 284 62" width="100%" height="62" style="background:#0B0D14;border:1px solid #1E2436;border-radius:3px">
-          <polyline fill="none" stroke="#38BDF8" stroke-width="2" points="${pts.join(' ')}"/>
-          <circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="4" fill="#F4B942"/>
-        </svg>
-      </div>
-    </div>
+    <div class="card" id="i-out">${itemOutHtml(it,st)}</div>
 
     <div class="card">
       <div class="sec-h"><h2>Item World Run Parameters</h2></div>
@@ -856,15 +865,15 @@ function renderItem(main,meta){
         </div>
       </div>
       <div class="ctrl">
-        <div class="meter-h"><label>Cheat Shop Strength (Y): <b>${it.starsY}★</b></label><span class="muted">Avg Lv.${avgLv}</span></div>
+        <div class="meter-h"><label>Cheat Shop Strength (Y): <b id="i-sy-lbl">${it.starsY}★</b></label><span class="muted" id="i-avglv-lbl">Avg Lv.${avgLv}</span></div>
         <input id="i-sy" type="range" min="0" max="20" value="${it.starsY}">
       </div>
       <div class="ctrl">
-        <div class="meter-h"><label>Item Level (Z): <b>${it.lv} / 500</b></label><span class="b ${it.lv>=300?'cyan':''}">${it.lv>=300?'IG2 Active (≥300)':'Item God (<300)'}</span></div>
+        <div class="meter-h"><label>Item Level (Z): <b id="i-lv-lbl">${it.lv} / 500</b></label><span id="i-ig-lbl" class="b ${it.lv>=300?'cyan':''}">${it.lv>=300?'IG2 Active (≥300)':'Item God (<300)'}</span></div>
         <input id="i-lv" type="range" min="0" max="500" step="10" value="${it.lv}">
       </div>
       <div class="ctrl">
-        <div class="meter-h"><label>Boss Double-Kills: <b>${it.bossPts} / 12</b></label><label>Innocents: <b>${it.innocents}× 50k</b></label></div>
+        <div class="meter-h"><label>Boss Double-Kills: <b id="i-bp-lbl">${it.bossPts} / 12</b></label><label>Innocents: <b id="i-in-lbl">${it.innocents}× 50k</b></label></div>
         <div style="display:flex;gap:8px"><input id="i-bp" type="range" min="0" max="12" value="${it.bossPts}"><input id="i-in" type="range" min="0" max="8" value="${it.innocents}"></div>
       </div>
       <div class="toggle-row">
@@ -884,15 +893,15 @@ document.addEventListener('click',async e=>{
   if(t.classList.contains('tab')){
     S.tab=t.dataset.tab;S.page=1;
     if(S.tab==='build')await loadData('e');
-    $('#main').scrollTop=0;render();return;
+    render(true,true);return;
   }
   if(t.id==='filter-btn'){S.filterOpen=!S.filterOpen;render();return;}
-  if(t.id==='q-clear'){S.q='';$('#q').value='';$('#q-clear').hidden=true;S.page=1;render();return;}
-  if(t.dataset.sub){S.sub=t.dataset.sub;S.flt='all';S.page=1;$('#main').scrollTop=0;render();return;}
-  if(t.dataset.flt){S.flt=t.dataset.flt;S.page=1;$('#main').scrollTop=0;render();return;}
-  if(t.dataset.ecat!==undefined){S.evCat=+t.dataset.ecat;S.page=1;$('#main').scrollTop=0;render();return;}
-  if(t.dataset.icat!==undefined){S.itCat=+t.dataset.icat;S.page=1;$('#main').scrollTop=0;render();return;}
-  if(t.dataset.pg!==undefined){S.page=Math.max(1,+t.dataset.pg);$('#main').scrollTop=0;render();return;}
+  if(t.id==='q-clear'){S.q='';$('#q').value='';$('#q-clear').hidden=true;S.page=1;render(true);return;}
+  if(t.dataset.sub){S.sub=t.dataset.sub;S.flt='all';S.page=1;render(true,true);return;}
+  if(t.dataset.flt){S.flt=t.dataset.flt;S.page=1;render(true);return;}
+  if(t.dataset.ecat!==undefined){S.evCat=+t.dataset.ecat;S.page=1;render(true);return;}
+  if(t.dataset.icat!==undefined){S.itCat=+t.dataset.icat;S.page=1;render(true);return;}
+  if(t.dataset.pg!==undefined){S.page=Math.max(1,+t.dataset.pg);render(true);return;}
 
   // Equip evility from Codex or Build quick-search
   if(t.dataset.addEv){
@@ -924,7 +933,7 @@ document.addEventListener('click',async e=>{
       let fIdx=2,best=-1;
       for(let i=2;i<8;i++)if(base[i]>best){best=base[i];fIdx=i;}
       Object.assign(S.it,{name:found[3],cat:DB.cats[found[2]],dim:found[0],rank:found[4],base,focusIdx:fIdx,reincCount:0,inherited:[0,0,0,0,0,0,0,0],prevStat:null});
-      S.tab='item';saveState();render();toast('Loaded '+found[3]);
+      S.tab='item';saveState();render(true,true);toast('Loaded '+found[3]);
     }
     return;
   }
@@ -937,12 +946,12 @@ document.addEventListener('click',async e=>{
       const atk=(found[5]&&found[5][2])||100000;
       S.b.equip[slot].name=found[3];S.b.equip[slot].cat=DB.cats[found[2]];S.b.equip[slot].atk=atk;
       if(found[6]&&!S.b.equip[slot].props.includes(found[6]))S.b.equip[slot].props[0]=found[6];
-      S.tab='build';saveState();render();toast('Equipped '+found[3]);
+      S.tab='build';saveState();render(true,true);toast('Equipped '+found[3]);
     }
     return;
   }
-  if(t.dataset.simUnit){S.c.unit=t.dataset.simUnit;S.tab='char';saveState();render();return;}
-  if(t.dataset.useUnit){S.b.unit=t.dataset.useUnit;S.tab='build';saveState();render();return;}
+  if(t.dataset.simUnit){S.c.unit=t.dataset.simUnit;S.tab='char';saveState();render(true,true);return;}
+  if(t.dataset.useUnit){S.b.unit=t.dataset.useUnit;S.tab='build';saveState();render(true,true);return;}
 
   // Build Lab buttons
   if(t.id==='b-cyc-tgt'){
@@ -952,7 +961,7 @@ document.addEventListener('click',async e=>{
   if(t.id==='b-sync'){
     const cs=calcCharSim();const is=calcItemStats(S.it);
     S.b.unit=S.c.unit;S.b.baseLvUp=cs.lvUp[cs.focusIdx];S.b.extracts=S.c.extracts;S.b.seal=S.c.seal;S.b.apt=cs.maxApt;
-    S.b.equip[0].name=S.it.name;S.b.equip[0].atk=is.out[S.it.focusIdx].total;
+    S.b.equip[0].name=S.it.name;S.b.equip[0].cat=S.it.cat||'Sword';S.b.equip[0].atk=is.out[S.it.focusIdx].total;
     saveState();render();toast('Synced Char Sim & Item Sim!');return;
   }
   if(t.id==='b-reset'){localStorage.removeItem('d7w_v1');location.reload();return;}
@@ -980,13 +989,15 @@ document.addEventListener('click',async e=>{
   if(t.id==='c-send'){
     const cs=calcCharSim();
     S.b.unit=S.c.unit;S.b.baseLvUp=cs.lvUp[cs.focusIdx];S.b.extracts=S.c.extracts;S.b.seal=S.c.seal;S.b.apt=cs.maxApt;
-    S.tab='build';saveState();render();toast('Sent '+S.c.unit+' stats to Build Lab');return;
+    S.tab='build';saveState();render(true,true);toast('Sent '+S.c.unit+' stats to Build Lab');return;
   }
   if(t.id==='c-rst'){S.c.reinc=0;S.c.storedLv=0;saveState();render();return;}
   if(t.id==='c-m-stage'){S.c.mode='stage';saveState();render();return;}
   if(t.id==='c-m-juice'){S.c.mode='juice';saveState();render();return;}
   if(t.id==='c-sub'){S.c.allSub=!S.c.allSub;saveState();render();return;}
   if(t.id==='c-ovl'){S.c.overlord=!S.c.overlord;saveState();render();return;}
+  if(t.id==='c-ext-tog'){S.c.extracts=S.c.extracts>0?0:10000000;saveState();render();return;}
+  if(t.id==='c-seal-tog'){S.c.seal=S.c.seal>0?0:30000000;saveState();render();return;}
 
   // Item Sim buttons
   if(t.dataset.kx){S.it.killsX=+t.dataset.kx;saveState();render();return;}
@@ -1010,8 +1021,8 @@ document.addEventListener('click',async e=>{
   }
   if(t.id==='i-send'){
     const st=calcItemStats(S.it);
-    S.b.equip[0].name=S.it.name;S.b.equip[0].atk=st.out[S.it.focusIdx].total;
-    S.tab='build';saveState();render();toast('Sent '+S.it.name+' to Build Lab');return;
+    S.b.equip[0].name=S.it.name;S.b.equip[0].cat=S.it.cat||'Sword';S.b.equip[0].atk=st.out[S.it.focusIdx].total;
+    S.tab='build';saveState();render(true,true);toast('Sent '+S.it.name+' to Build Lab');return;
   }
   if(t.id==='i-rst'){S.it.totalKillLv=0;S.it.reincCount=0;S.it.inherited=[0,0,0,0,0,0,0,0];S.it.prevStat=null;saveState();render();return;}
   if(t.id==='i-sup'){S.it.superIW=!S.it.superIW;saveState();render();return;}
@@ -1026,23 +1037,46 @@ document.addEventListener('click',async e=>{
   }
 });
 
+// Live in-place updates for sliders & inputs (NEVER destroys slider DOM while dragging!)
+function refreshBuildOut(){
+  const o=$('#b-out');
+  if(o){const r=calcBuild();o.innerHTML=buildOutHtml(r);}
+}
+function refreshCharOut(){
+  const o=$('#c-out');
+  if(o){const r=calcCharSim();o.innerHTML=charOutHtml(r);}
+}
+function refreshItemOut(){
+  const o=$('#i-out');
+  if(o){
+    const st=calcItemStats(S.it);
+    o.innerHTML=itemOutHtml(S.it,st);
+    $('#tb-meta').textContent=`KB ${st.kb}/400 · ${st.totalMult.toFixed(1)}×`;
+    const avgLv=estEnemyLv(S.it.dim,S.it.rank,S.it.lv,S.it.starsY,S.it.superIW);
+    const av=$('#i-avglv-lbl');if(av)av.textContent=`Avg Lv.${avgLv}`;
+  }
+}
+
 document.addEventListener('input',e=>{
   const el=e.target;
-  if(el.id==='q'){S.q=el.value;$('#q-clear').hidden=!S.q;S.page=1;$('#main').scrollTop=0;render();return;}
+  if(el.id==='q'){S.q=el.value;$('#q-clear').hidden=!S.q;S.page=1;render(true);return;}
   if(el.id==='b-tgt'){S.b.targetId=el.value;saveState();render();return;}
-  if(el.id==='b-cdef'){S.b.customDef=+el.value||0;saveState();render();return;}
-  if(el.id==='b-cres'){S.b.customRes=+el.value||0;saveState();render();return;}
-  if(el.id==='b-smod'){S.b.skillMod=+el.value||100;saveState();render();return;}
-  if(el.id==='b-buff'){S.b.spellBuff=+el.value;saveState();render();return;}
-  if(el.id==='eq-atk'){S.b.equip[S.b.selSlot].atk=+el.value||0;saveState();render();return;}
-  if(el.id==='c-eg'){S.c.extraGrowth=+el.value;saveState();render();return;}
-  if(el.id==='c-ext'){S.c.extracts=+el.value;saveState();render();return;}
-  if(el.id==='c-seal'){S.c.seal=+el.value;saveState();render();return;}
+  if(el.id==='b-cdef'){S.b.customDef=+el.value||0;saveState();refreshBuildOut();return;}
+  if(el.id==='b-cres'){S.b.customRes=+el.value||0;saveState();refreshBuildOut();return;}
+  if(el.id==='b-smod'){S.b.skillMod=+el.value||100;saveState();refreshBuildOut();return;}
+  if(el.id==='b-buff'){S.b.spellBuff=+el.value;const l=$('#b-buff-lbl');if(l)l.textContent=`+${S.b.spellBuff}%`;saveState();refreshBuildOut();return;}
+  if(el.id==='eq-atk'){S.b.equip[S.b.selSlot].atk=+el.value||0;saveState();refreshBuildOut();return;}
+  if(el.id==='c-eg'){S.c.extraGrowth=+el.value;const l=$('#c-eg-lbl');if(l)l.textContent=`+${S.c.extraGrowth}%`;saveState();refreshCharOut();return;}
   if(el.id==='i-kx'){S.it.killsX=+el.value||1;saveState();return;}
-  if(el.id==='i-sy'){S.it.starsY=+el.value;saveState();render();return;}
-  if(el.id==='i-lv'){S.it.lv=+el.value;saveState();render();return;}
-  if(el.id==='i-bp'){S.it.bossPts=+el.value;saveState();render();return;}
-  if(el.id==='i-in'){S.it.innocents=+el.value;saveState();render();return;}
+  if(el.id==='i-sy'){S.it.starsY=+el.value;const l=$('#i-sy-lbl');if(l)l.textContent=`${S.it.starsY}★`;saveState();refreshItemOut();return;}
+  if(el.id==='i-lv'){
+    S.it.lv=+el.value;
+    const l=$('#i-lv-lbl');if(l)l.textContent=`${S.it.lv} / 500`;
+    const ig=$('#i-ig-lbl');if(ig){ig.textContent=S.it.lv>=300?'IG2 Active (≥300)':'Item God (<300)';ig.className='b '+(S.it.lv>=300?'cyan':'');}
+    saveState();refreshItemOut();return;
+  }
+  if(el.id==='i-bp'){S.it.bossPts=+el.value;const l=$('#i-bp-lbl');if(l)l.textContent=`${S.it.bossPts} / 12`;saveState();refreshItemOut();return;}
+  if(el.id==='i-in'){S.it.innocents=+el.value;const l=$('#i-in-lbl');if(l)l.textContent=`${S.it.innocents}× 50k`;saveState();refreshItemOut();return;}
 });
 
 // Register Cache-First Service Worker for maximum client caching
