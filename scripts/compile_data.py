@@ -97,8 +97,72 @@ def extract_fx(name, desc):
         fx['ap'] = 15
     return fx
 
-# 1. Evilities -> d/e.json
-# Type codes: 0=Generic, 1=Unique, 2=G-Unique, 3=Enemy/Other
+# 1. Extract exact in-game icon category per evility from niantic_d7_v17.xlsx
+import zipfile, xml.etree.ElementTree as ET, hashlib, openpyxl
+
+HASH_TO_CAT = {
+    '2d3523ce': 1,  # Sword (Attack / Damage)
+    '2bf9472e': 2,  # Helmet (Defense)
+    '760bf3fb': 3,  # Fist (Stats)
+    '5be92989': 4,  # Evade (Evasion)
+    'b788074a': 5,  # Crit Orb (Critical)
+    '97b51861': 6,  # Heart (HP)
+    '36d0d83c': 7,  # Water Drop (SP)
+    'b5a7fd22': 8,  # Arrow (Accuracy / Hit)
+    'a81b52b8': 9,  # Sprout (Recovery / Healing)
+    'a8c2b8b6': 10, # Wand / Support
+    '4e06d233': 11, # Wing (Movement)
+    '2fd74404': 12, # Bubbles (Debuff / Ailment)
+    '2f77f3e3': 13, # Prinny / Items
+    'd70d09b4': 14, # Chest (Loot / EXP / HL / Mana)
+    'dfaf64c9': 15, # Question / Exclamation (Special / Other)
+}
+
+ev_icon_map = {}
+with zipfile.ZipFile('/home/antigravity/disgaea7_data/raw/niantic_d7_v17.xlsx') as z:
+    rels = ET.fromstring(z.read('xl/drawings/_rels/drawing9.xml.rels'))
+    rid_to_media = {rel.attrib['Id']: 'xl/' + rel.attrib['Target'].lstrip('../') for rel in rels}
+    d9 = ET.fromstring(z.read('xl/drawings/drawing9.xml'))
+    ns = {'xdr': 'http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing', 'a': 'http://schemas.openxmlformats.org/drawingml/2006/main'}
+    row_to_cat = {}
+    for anc in list(d9.findall('xdr:twoCellAnchor', ns)) + list(d9.findall('xdr:oneCellAnchor', ns)):
+        fr = anc.find('xdr:from', ns)
+        blip = anc.find('.//a:blip', ns)
+        if fr is not None and blip is not None:
+            if int(fr.find('xdr:col', ns).text) == 0:
+                rid = blip.attrib.get('{http://schemas.openxmlformats.org/officeDocument/2006/relationships}embed')
+                if rid in rid_to_media:
+                    h = hashlib.md5(z.read(rid_to_media[rid])).hexdigest()[:8]
+                    if h in HASH_TO_CAT:
+                        row_to_cat[int(fr.find('xdr:row', ns).text)] = HASH_TO_CAT[h]
+
+wb = openpyxl.load_workbook('/home/antigravity/disgaea7_data/raw/niantic_d7_v17.xlsx', read_only=True, data_only=True)
+ws = wb['EvilitiesScrolls']
+for r_idx, row in enumerate(ws.iter_rows(values_only=True)):
+    if r_idx == 0: continue
+    nm = (row[1] or '').strip() if len(row) > 1 and row[1] else ''
+    if nm and r_idx in row_to_cat:
+        ev_icon_map[nm.lower()] = row_to_cat[r_idx]
+wb.close()
+
+def fallback_cat(desc):
+    d = (desc or '').lower()
+    if 'attack power' in d or 'damage dealt' in d: return 1
+    if 'damage taken' in d or 'defense power' in d: return 2
+    if 'critical' in d: return 5
+    if 'evasion' in d or 'evade' in d: return 4
+    if 'accuracy' in d or 'always hit' in d: return 8
+    if 'move' in d or 'jump' in d or 'warp' in d: return 11
+    if 'heal' in d or 'recover' in d or 'cure' in d: return 9
+    if 'exp' in d or 'mana' in d or 'hl' in d or 'steal' in d or 'chest' in d: return 14
+    if 'ailment' in d or 'poison' in d or 'decrease' in d: return 12
+    if 'sp cost' in d or 'sp ' in d: return 7
+    if 'max hp' in d: return 6
+    if 'stats' in d: return 3
+    return 15
+
+# Evilities -> d/e.json
+# Row: [name, cost, typeCode, source, desc, notes, fx, iconCat]
 tmap = {'Generic': 0, 'Unique': 1, 'G-Unique': 2}
 ev_raw = json.load(open(f'{SRC}/evilities.json', encoding='utf-8'))
 ev_out = []
@@ -110,12 +174,8 @@ for e in ev_raw:
     desc = (e.get('description') or '').strip()
     notes = (e.get('notes') or '').strip()
     fx = extract_fx(nm, desc)
-    row = [nm, cost, tc, src, desc]
-    if notes or fx:
-        row.append(notes)
-    if fx:
-        row.append(fx)
-    ev_out.append(row)
+    ic = ev_icon_map.get(nm.lower()) or fallback_cat(desc)
+    ev_out.append([nm, cost, tc, src, desc, notes, fx or 0, ic])
 
 # 2. Items -> d/i.json
 # dimCode: 0=Normal, 1=Carnage; grpCode: 0=Weapon, 1=Accessory, 2=Consumable, 3=Other/DLC

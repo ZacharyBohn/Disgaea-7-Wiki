@@ -11,6 +11,29 @@ const fmtFull=n=>Math.round(n).toLocaleString('en-US');
 const STATS=['HP','SP','ATK','DEF','INT','RES','HIT','SPD'];
 const EV_TYPES=['Generic','Unique','G-Unique','Enemy'];
 const PR_TIERS=['Common','Rare','Legendary','Unique'];
+const PER_PAGE=40;
+const EV_CATS=[
+[0,'All','<ellipse cx="12" cy="13" rx="6" ry="7" fill="#3B82F6"/><ellipse cx="12" cy="14" rx="3.5" ry="4" fill="#F8FAFC"/><circle cx="10" cy="10" r="1" fill="#0B0D14"/><circle cx="14" cy="10" r="1" fill="#0B0D14"/><polygon points="10.5,11.5 13.5,11.5 12,13.5" fill="#FBBF24"/><text x="12" y="20.5" text-anchor="middle" font-size="7.5" font-weight="900" fill="#FFF" stroke="#0B0D14" stroke-width="1.6" paint-order="stroke">ALL</text>'],
+[1,'Attack','<path d="M5 17l3-8 3 3 3-6 2 5 3-2-2 8z" fill="#FACC15"/><path d="M5 12l12 6-1 2-12-6z" fill="#E2E8F0" stroke="#475569" stroke-width=".7"/><path d="M16 17l3 1.5-.8 1.6-3-1.5z" fill="#D97706"/>'],
+[2,'Defense','<path d="M4 17l3-9 3 3 3-6 2 4 4-2-2 10z" fill="#FACC15"/><path d="M7 13a5 5 0 0 1 10 0v6H7z" fill="#CBD5E1" stroke="#475569" stroke-width=".8"/><path d="M10 13h4v5h-4z" fill="#475569"/><path d="M12 8v10" stroke="#94A3B8" stroke-width="1"/>'],
+[3,'Stats','<path d="M8 10c0-1.5 1.5-2.5 3-2.5h4.5c1.8 0 3 1.2 3 3v3.5c0 2.8-2.2 5-5 5H10c-2.2 0-4-1.8-4-4v-3c0-1.2.8-2 2-2z" fill="#EC4899" stroke="#831843" stroke-width=".9"/><path d="M9.5 10.5v3M12.5 10v3.5M15.5 10.5v3" stroke="#FBCFE8" stroke-width="1.1" stroke-linecap="round"/>'],
+[4,'Evasion','<path d="M5 19l14-4-2 3-12 2z" fill="#F59E0B"/><circle cx="12" cy="7.5" r="2.4" fill="#38BDF8"/><path d="M7 11l5-1 5-1.5M12 10v4.5l-4 2.5M12 14.5l4.5 1.5" stroke="#38BDF8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>'],
+[5,'Critical','<path d="M6 19c-1-5 1-10 3-12 0 3 2 1 3-3 2 3 3 5 3 2 2 3 3 8 2 13z" fill="#FACC15"/><circle cx="12" cy="14.5" r="4.2" fill="#EC4899" stroke="#9D174D" stroke-width=".8"/><circle cx="10.8" cy="13" r="1.2" fill="#FBCFE8"/>'],
+[6,'HP','<path d="M12 19.2l-6.4-6.1A4.2 4.2 0 0 1 12 7.6a4.2 4.2 0 0 1 6.4 5.5z" fill="#F43F5E" stroke="#881337" stroke-width=".8"/><path d="M8.5 9.2a1.8 1.8 0 0 1 2 0" stroke="#FECDD3" stroke-width="1.2" stroke-linecap="round" fill="none"/>'],
+[7,'SP','<path d="M12 4.5C12 4.5 6.8 11 6.8 14.5a5.2 5.2 0 0 0 10.4 0C17.2 11 12 4.5 12 4.5z" fill="#38BDF8" stroke="#0369A1" stroke-width=".9"/><path d="M9.6 14.5a2.4 2.4 0 0 0 2 2.3" stroke="#E0F2FE" stroke-width="1.3" stroke-linecap="round" fill="none"/><path d="M17.5 8v2.5M16.2 9.2h2.6" stroke="#7DD3FC" stroke-width="1.1"/>'],
+[8,'Accuracy','<path d="M5 18l3-9 2 3 4-6 1 4 4-1-3 9z" fill="#F59E0B"/><path d="M18 6L8 16M8 16l1-4.5M8 16l4.5-1" stroke="#F8FAFC" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>'],
+[9,'Recovery','<ellipse cx="12" cy="18.5" rx="5.5" ry="2" fill="#92400E"/><path d="M12 18v-6.5" stroke="#65A30D" stroke-width="2" stroke-linecap="round"/><path d="M12 12c-4.5 0-6.5-3.5-5-5.5 2-1.5 5 .5 5 5.5z" fill="#4ADE80" stroke="#166534" stroke-width=".7"/><path d="M12 12.5c4 0 6-3 4.8-4.8-1.8-1.2-4.8.6-4.8 4.8z" fill="#22C55E" stroke="#166534" stroke-width=".7"/>'],
+[10,'Support','<path d="M5 17l3-9 3 3 3-6 2 5 3-2-2 9z" fill="#FACC15"/><path d="M8 10l10 8-1.2 1.5-10-8z" fill="#D97706" stroke="#78350F" stroke-width=".7"/><circle cx="8.5" cy="10.5" r="3" fill="#F472B6" stroke="#9D174D" stroke-width=".8"/>'],
+[11,'Movement','<path d="M6 12c2-4 7-6 12-5-1 3-3 5-5 6 2 0 3 1 3 2-3 2-7 3-10 2 1-1.5 1-3 0-5z" fill="#FDE047" stroke="#A16207" stroke-width=".9"/><path d="M9 11c2.5-1.5 5-2 7-2M8.5 14c2.5-.5 4.5-.8 6-.5" stroke="#CA8A04" stroke-width=".9" fill="none"/>'],
+[12,'Ailment','<ellipse cx="12" cy="18" rx="6.5" ry="2" fill="#D97706"/><circle cx="9.5" cy="15" r="2.8" fill="#EC4899"/><circle cx="13.5" cy="14.5" r="3.2" fill="#F472B6"/><circle cx="11.5" cy="11" r="2.2" fill="#EC4899"/><circle cx="15.5" cy="8.5" r="1.4" fill="#F9A8D4"/><circle cx="8.5" cy="8" r="1.1" fill="#F9A8D4"/>'],
+[13,'Items','<ellipse cx="12" cy="13.5" rx="5.5" ry="6.2" fill="#3B82F6"/><ellipse cx="12" cy="15" rx="3.2" ry="3.8" fill="#F8FAFC"/><circle cx="10.2" cy="10.2" r="1" fill="#0B0D14"/><circle cx="13.8" cy="10.2" r="1" fill="#0B0D14"/><polygon points="10.5,11.6 13.5,11.6 12,13.6" fill="#FACC15"/><rect x="8.5" y="13.8" width="4.2" height="3.2" rx=".7" fill="#D97706"/>'],
+[14,'Loot/EXP','<rect x="5" y="10" width="14" height="9" rx="1.2" fill="#92400E" stroke="#E2E8F0" stroke-width="1"/><path d="M5 10c0-3 3-4.5 7-4.5s7 1.5 7 4.5z" fill="#B45309" stroke="#E2E8F0" stroke-width="1"/><rect x="10.5" y="11.5" width="3" height="3.5" fill="#FACC15"/><circle cx="8" cy="12" r="1.2" fill="#4ADE80"/>'],
+[15,'Special','<path d="M8.5 9.2a3.6 3.6 0 1 1 5.6 3c-1 .7-1.6 1.3-1.6 2.5v.8h-2.4v-1c0-1.7.8-2.8 2-3.6a1.5 1.5 0 1 0-2.3-1.7z" fill="#EC4899" stroke="#831843" stroke-width=".6"/><circle cx="11.3" cy="18.2" r="1.6" fill="#EC4899"/>']
+];
+function evIconSvg(catId,cls=''){
+const c=EV_CATS[catId]||EV_CATS[15];
+return `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="1" width="22" height="22" rx="4" fill="#181D2B" stroke="#94A3B8" stroke-width="1.8"/><rect x="2.6" y="2.6" width="18.8" height="18.8" rx="2.6" fill="#111520" stroke="#334155" stroke-width=".8"/>${c[2]}</svg>`;
+}
 const TARGETS=[
 {id:'rak20',name:'Rakshasa Baal (20★)',def:99999999,defPow:100,res:50,wRes:25,dmgTaken:0,debuff:50,note:'D7 Complete Superboss · Applies -50% stat debuff on entry'},
 {id:'rak0', name:'Rakshasa Baal (0★)', def:65000000,defPow:50, res:25,wRes:0, dmgTaken:0,debuff:50,note:'D7 Complete Superboss (0★)'},
@@ -61,7 +84,8 @@ sub:'e', // e, i, p, u, f
 q:'',
 filterOpen:false,
 flt:'all',
-limit:60,
+evCat:0, // 0=All, 1..15=Disgaea 7 icon categories
+page:1,
 expanded:new Set(),
 b:{
 unit:'Fuji',
@@ -315,9 +339,25 @@ renderItemDock(ctx);
 renderItem(main,meta);
 }
 }
+function renderPager(total){
+const pages=Math.max(1,Math.ceil(total/PER_PAGE));
+if(S.page>pages)S.page=pages;
+if(pages<=1)return '';
+return `<div class="pager">
+<div class="pg-btns">
+<button class="pg-btn" data-pg="1" ${S.page<=1?'disabled':''} aria-label="First page">«</button>
+<button class="pg-btn" data-pg="${S.page-1}" ${S.page<=1?'disabled':''}>‹ Prev</button>
+</div>
+<span class="pg-info mono">Page ${S.page} / ${pages}</span>
+<div class="pg-btns">
+<button class="pg-btn" data-pg="${S.page+1}" ${S.page>=pages?'disabled':''}>Next ›</button>
+<button class="pg-btn" data-pg="${pages}" ${S.page>=pages?'disabled':''} aria-label="Last page">»</button>
+</div>
+</div>`;
+}
 function renderCodexDock(ctx){
 const flts={
-e:[['all','All'],['u','Unique'],['c3','Cost ≤3'],['ap','ATK Pow'],['dm','DMG %'],['st','Stats %']],
+e:[['all','All Types'],['u','Unique'],['c3','Cost ≤3'],['ap','ATK Pow'],['dm','DMG %'],['st','Stats %']],
 i:[['all','All'],['car','Carnage'],['nor','Normal'],['r40','R40'],['w','Weapon'],['a','Accessory']],
 p:[['all','All'],['gold','Legendary'],['note','Player Notes'],['inn','Innate']],
 u:[['all','All'],['hm','Hell Mode'],['jm','Jumbility']],
@@ -326,6 +366,9 @@ f:[]
 let h='';
 if(S.filterOpen && flts.length){
 h+='<div class="chip-row">'+flts.map(([k,l])=>`<button class="chip ${S.flt===k?'active':''}" data-flt="${k}">${l}</button>`).join('')+'</div>';
+}
+if(S.sub==='e'){
+h+='<div class="ico-strip">'+EV_CATS.map(([id,lbl])=>`<button class="ic-btn ${S.evCat===id?'active':''}" data-ecat="${id}" title="${lbl}">${evIconSvg(id)}${S.evCat===id?`<span>${lbl}</span>`:''}</button>`).join('')+'</div>';
 }
 const subs=[['e','Evilities'],['i','Items'],['p','Properties'],['u','Units'],['f','Formulas']];
 h+='<div class="subtabs">'+subs.map(([k,l])=>`<button class="stab ${S.sub===k?'active':''}" data-sub="${k}">${l}</button>`).join('')+'</div>';
@@ -358,6 +401,7 @@ await loadData(S.sub);
 let rows=[],total=0;
 if(S.sub==='e'){
 rows=DB.e.filter(r=>{
+if(S.evCat>0 && r[7]!==S.evCat)return false;
 if(S.flt==='u' && r[2]!==1 && r[2]!==2)return false;
 if(S.flt==='c3' && (r[1]>3||r[2]===1||r[2]===2))return false;
 if(S.flt==='ap' && !(r[6]&&r[6].ap))return false;
@@ -367,21 +411,25 @@ if(q && !(r[0].toLowerCase().includes(q)||r[3].toLowerCase().includes(q)||r[4].t
 return true;
 });
 total=rows.length;
-meta.textContent=`${total} / ${DB.e.length} Evilities`;
-const slice=rows.slice(0,S.limit);
+const catName=EV_CATS[S.evCat]?EV_CATS[S.evCat][1]:'All';
+meta.textContent=`${total} ${S.evCat?catName:'Evilities'}`;
+const pages=Math.max(1,Math.ceil(total/PER_PAGE));
+if(S.page>pages)S.page=pages;
+const start=(S.page-1)*PER_PAGE;
+const slice=rows.slice(start,start+PER_PAGE);
 main.innerHTML='<div class="cards-grid">'+slice.map((r,idx)=>{
-const id='e_'+idx+'_'+r[0];
+const id='e_'+(start+idx)+'_'+r[0];
 const exp=S.expanded.has(id);
 const tc=r[2];
 const badge=tc===1?'gold':(tc===2?'cyan':'');
 return `<div class="card" data-exp="${esc(id)}">
-<div class="card-h"><div class="card-t">${esc(r[0])}</div><span class="b mono">${tc===1||tc===2?'Unique':'Cost '+r[1]}</span></div>
+<div class="card-h"><div class="ev-title-wrap">${evIconSvg(r[7]||15,'ev-ico')}<div class="card-t">${esc(r[0])}</div></div><span class="b mono">${tc===1||tc===2?'Unique':'Cost '+r[1]}</span></div>
 <div class="badges"><span class="b ${badge}">${EV_TYPES[tc]}</span>${r[3]?`<span class="b">${esc(r[3])}</span>`:''}</div>
 <div class="desc">${esc(r[4])}</div>
 ${exp&&r[5]?`<div class="note">${esc(r[5])}</div>`:''}
 ${exp?`<div class="row-acts"><button class="btn pri sm" data-add-ev="${esc(r[0])}">+ Equip to Build</button></div>`:''}
 </div>`;
-}).join('')+'</div>'+(total>S.limit?`<button class="btn more-btn" id="more-btn">Show more (${total-S.limit} remaining)</button>`:'');
+}).join('')+'</div>'+renderPager(total);
 }else if(S.sub==='i'){
 rows=DB.i.filter(r=>{
 if(S.flt==='car'&&r[0]!==1)return false;
@@ -397,9 +445,12 @@ return true;
 });
 total=rows.length;
 meta.textContent=`${total} / ${DB.i.length} Items`;
-const slice=rows.slice(0,S.limit);
+const pages=Math.max(1,Math.ceil(total/PER_PAGE));
+if(S.page>pages)S.page=pages;
+const start=(S.page-1)*PER_PAGE;
+const slice=rows.slice(start,start+PER_PAGE);
 main.innerHTML='<div class="cards-grid">'+slice.map((r,idx)=>{
-const id='i_'+idx+'_'+r[3];
+const id='i_'+(start+idx)+'_'+r[3];
 const exp=S.expanded.has(id);
 const st=r[5]||[];
 const topSt=STATS.map((k,i)=>st[i]?`${k} ${fmtFull(st[i])}`:'').filter(Boolean).slice(0,4);
@@ -413,7 +464,7 @@ ${exp?`<div class="row-acts">
 <button class="btn pri sm" data-eq-item="${esc(r[3])}" data-eq-dim="${r[0]}">+ Equip to Build</button>
 </div>`:''}
 </div>`;
-}).join('')+'</div>'+(total>S.limit?`<button class="btn more-btn" id="more-btn">Show more (${total-S.limit} remaining)</button>`:'');
+}).join('')+'</div>'+renderPager(total);
 }else if(S.sub==='p'){
 rows=DB.p.filter(r=>{
 if(S.flt==='gold'&&r[1]!==2)return false;
@@ -424,9 +475,12 @@ return true;
 });
 total=rows.length;
 meta.textContent=`${total} / ${DB.p.length} Properties`;
-const slice=rows.slice(0,S.limit);
+const pages=Math.max(1,Math.ceil(total/PER_PAGE));
+if(S.page>pages)S.page=pages;
+const start=(S.page-1)*PER_PAGE;
+const slice=rows.slice(start,start+PER_PAGE);
 main.innerHTML='<div class="cards-grid">'+slice.map((r,idx)=>{
-const id='p_'+idx+'_'+r[0];
+const id='p_'+(start+idx)+'_'+r[0];
 const exp=S.expanded.has(id);
 return `<div class="card" data-exp="${esc(id)}">
 <div class="card-h"><div class="card-t">${esc(r[0])}</div><span class="b ${r[1]===2?'gold':(r[1]===3?'cyan':'')}">${PR_TIERS[r[1]]||'Trait'}</span></div>
@@ -435,7 +489,7 @@ ${r[5]?`<div class="note">${esc(r[5])}</div>`:''}
 ${(r[3]||r[4])?`<div class="src-line">${r[3]?'Innate: '+esc(r[3]):''}${r[3]&&r[4]?' · ':''}${r[4]?'Pool: '+esc(r[4]):''}</div>`:''}
 ${exp?`<div class="row-acts"><button class="btn pri sm" data-add-prop="${esc(r[0])}">+ Add to Weapon in Build</button></div>`:''}
 </div>`;
-}).join('')+'</div>'+(total>S.limit?`<button class="btn more-btn" id="more-btn">Show more (${total-S.limit} remaining)</button>`:'');
+}).join('')+'</div>'+renderPager(total);
 }else if(S.sub==='u'){
 rows=DB.u.filter(r=>{
 if(S.flt==='hm'&&!r[5])return false;
@@ -445,9 +499,12 @@ return true;
 });
 total=rows.length;
 meta.textContent=`${total} / ${DB.u.length} Units`;
-const slice=rows.slice(0,S.limit);
+const pages=Math.max(1,Math.ceil(total/PER_PAGE));
+if(S.page>pages)S.page=pages;
+const start=(S.page-1)*PER_PAGE;
+const slice=rows.slice(start,start+PER_PAGE);
 main.innerHTML='<div class="cards-grid">'+slice.map((r,idx)=>{
-const id='u_'+idx+'_'+r[0];
+const id='u_'+(start+idx)+'_'+r[0];
 const exp=S.expanded.has(id);
 return `<div class="card" data-exp="${esc(id)}">
 <div class="card-h"><div class="card-t">${esc(r[0])}</div><span class="b">${esc(r[1])}</span></div>
@@ -456,7 +513,7 @@ ${r[4]?`<div class="src-line"><b>Jumbility:</b> ${esc(r[4])}</div>`:''}
 ${r[5]?`<div class="note"><b>Hell Mode:</b> ${esc(r[5])}</div>`:''}
 ${exp?`<div class="row-acts"><button class="btn cyan sm" data-sim-unit="${esc(r[0])}">Simulate in Char Sim</button><button class="btn pri sm" data-use-unit="${esc(r[0])}">Use in Build Lab</button></div>`:''}
 </div>`;
-}).join('')+'</div>';
+}).join('')+'</div>'+renderPager(total);
 }
 }
 function renderBuildDock(ctx){
@@ -716,15 +773,16 @@ document.addEventListener('click',async e=>{
 const t=e.target.closest('button, [data-exp], [data-tog-ev], [data-rm-ev], [data-rm-prop], [data-slot]');
 if(!t)return;
 if(t.classList.contains('tab')){
-S.tab=t.dataset.tab;S.limit=60;
+S.tab=t.dataset.tab;S.page=1;
 if(S.tab==='build')await loadData('e');
-render();return;
+$('#main').scrollTop=0;render();return;
 }
 if(t.id==='filter-btn'){S.filterOpen=!S.filterOpen;render();return;}
-if(t.id==='q-clear'){S.q='';$('#q').value='';$('#q-clear').hidden=true;render();return;}
-if(t.dataset.sub){S.sub=t.dataset.sub;S.flt='all';S.limit=60;render();return;}
-if(t.dataset.flt){S.flt=t.dataset.flt;S.limit=60;render();return;}
-if(t.id==='more-btn'){S.limit+=80;render();return;}
+if(t.id==='q-clear'){S.q='';$('#q').value='';$('#q-clear').hidden=true;S.page=1;render();return;}
+if(t.dataset.sub){S.sub=t.dataset.sub;S.flt='all';S.page=1;$('#main').scrollTop=0;render();return;}
+if(t.dataset.flt){S.flt=t.dataset.flt;S.page=1;$('#main').scrollTop=0;render();return;}
+if(t.dataset.ecat!==undefined){S.evCat=+t.dataset.ecat;S.page=1;$('#main').scrollTop=0;render();return;}
+if(t.dataset.pg!==undefined){S.page=Math.max(1,+t.dataset.pg);$('#main').scrollTop=0;render();return;}
 if(t.dataset.addEv){
 await loadData('e');
 const found=DB.e.find(x=>x[0]===t.dataset.addEv);
@@ -849,7 +907,7 @@ render();
 });
 document.addEventListener('input',e=>{
 const el=e.target;
-if(el.id==='q'){S.q=el.value;$('#q-clear').hidden=!S.q;S.limit=60;render();return;}
+if(el.id==='q'){S.q=el.value;$('#q-clear').hidden=!S.q;S.page=1;$('#main').scrollTop=0;render();return;}
 if(el.id==='b-tgt'){S.b.targetId=el.value;saveState();render();return;}
 if(el.id==='b-cdef'){S.b.customDef=+el.value||0;saveState();render();return;}
 if(el.id==='b-cres'){S.b.customRes=+el.value||0;saveState();render();return;}

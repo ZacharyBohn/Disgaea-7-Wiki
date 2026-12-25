@@ -227,7 +227,33 @@ input[type=range]{width:100%;accent-color:var(--red);margin:2px 0}
 .sec-h{display:flex;justify-content:space-between;align-items:center;margin:10px 0 6px}
 .sec-h h2{margin:0;font-size:13px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
 .muted{color:var(--mut);font-size:12px}
-.more-btn{width:100%;padding:10px;margin-top:4px}
+
+/* Disgaea 7 crisp vector icon category bar & card icon */
+.ico-strip{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.ico-strip::-webkit-scrollbar{display:none}
+.ic-btn{
+  flex:0 0 auto;display:inline-flex;align-items:center;gap:4px;
+  padding:3px;background:var(--surf);border:1px solid var(--line);border-radius:var(--r);
+  cursor:pointer;color:var(--mut);font-size:11px;font-weight:600;
+}
+.ic-btn.active{border-color:var(--gold);background:#251E0E;color:var(--gold)}
+.ic-btn svg{display:block;width:24px;height:24px;flex:0 0 24px}
+.ev-title-wrap{display:flex;align-items:center;gap:7px;min-width:0}
+.ev-ico{width:22px;height:22px;flex:0 0 22px;display:block}
+
+/* Pagination bar */
+.pager{
+  display:flex;align-items:center;justify-content:space-between;gap:6px;
+  margin-top:8px;padding:6px;background:var(--surf);
+  border:1px solid var(--line);border-radius:var(--r);
+}
+.pg-btns{display:flex;gap:4px}
+.pg-btn{
+  background:var(--surf2);color:var(--txt);border:1px solid var(--line);
+  border-radius:var(--r);padding:6px 10px;font-size:12px;font-weight:700;cursor:pointer;
+}
+.pg-btn:disabled{opacity:.35;cursor:default}
+.pg-info{font-size:12px;color:var(--mut);font-weight:600}
 
 /* Toast */
 .toast{
