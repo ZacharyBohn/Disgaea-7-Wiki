@@ -228,18 +228,22 @@ input[type=range]{width:100%;accent-color:var(--red);margin:2px 0}
 .sec-h h2{margin:0;font-size:13px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
 .muted{color:var(--mut);font-size:12px}
 
-/* Disgaea 7 crisp vector icon category bar & card icon */
+/* Disgaea 7 HD WebP sprite icon category bar & card icon */
 .ico-strip{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
 .ico-strip::-webkit-scrollbar{display:none}
 .ic-btn{
-  flex:0 0 auto;display:inline-flex;align-items:center;gap:4px;
-  padding:3px;background:var(--surf);border:1px solid var(--line);border-radius:var(--r);
-  cursor:pointer;color:var(--mut);font-size:11px;font-weight:600;
+  flex:0 0 auto;display:inline-flex;align-items:center;gap:5px;
+  padding:3px 4px;background:var(--surf);border:1px solid var(--line);border-radius:var(--r);
+  cursor:pointer;color:var(--mut);font-size:11px;font-weight:700;
 }
 .ic-btn.active{border-color:var(--gold);background:#251E0E;color:var(--gold)}
-.ic-btn svg{display:block;width:24px;height:24px;flex:0 0 24px}
+.d7i{
+  display:inline-block;flex:0 0 auto;
+  width:26px;height:26px;
+  background-image:url(icons.webp);background-size:400% 400%;background-repeat:no-repeat;
+}
 .ev-title-wrap{display:flex;align-items:center;gap:7px;min-width:0}
-.ev-ico{width:22px;height:22px;flex:0 0 22px;display:block}
+.ev-ico{width:24px;height:24px}
 
 /* Pagination bar */
 .pager{
