@@ -32,9 +32,8 @@ for fn, fn_min in [('index.html', min_html), ('app.css', min_css), ('app.js', mi
     m = fn_min(txt)
     open(os.path.join(DST, fn), 'w', encoding='utf-8').write(m)
 
-shutil.copy2(os.path.join(SRC, 'manifest.webmanifest'), os.path.join(DST, 'manifest.webmanifest'))
-shutil.copy2(os.path.join(SRC, 'icons.webp'), os.path.join(DST, 'icons.webp'))
-shutil.copy2(os.path.join(SRC, 'item_icons.webp'), os.path.join(DST, 'item_icons.webp'))
+for asset in ('manifest.webmanifest', 'icons.webp', 'item_icons.webp', 'favicon.png', 'apple-touch-icon.png', 'icon-192.png'):
+    shutil.copy2(os.path.join(SRC, asset), os.path.join(DST, asset))
 
 print("=== Production dist/ Bundle Sizes ===")
 tot_raw = tot_gz = 0
