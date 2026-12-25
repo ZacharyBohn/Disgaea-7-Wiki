@@ -783,16 +783,31 @@ ${selItem?`<button class="btn sm" data-unequip-slot="${S.selSlot}">Unequip</butt
 </div>`:''}
 </div>
 <div class="card">
-<div class="card-h">
+<div class="card-h" style="margin-bottom:6px">
 <div class="card-t">Evilities <span class="muted mono">U:${st.uSlots}/4 · C:${st.cSlots}/24</span></div>
 <button class="btn sm pri" id="cb-equip-ev">Equip Evilities</button>
 </div>
-<div class="toggle-row">
-${cb.ev.length?cb.ev.map((e,idx)=>`<span class="ev-chip ${e.on?'on':'off'}" data-ev-tog="${idx}">
-${esc(e.name)} ${e.innate?'<span class="t-gold" style="font-size:10.5px;font-weight:700">Default</span>':`<span class="muted mono">C${e.cost}</span>`}
-<span class="rm" data-ev-rm="${idx}" title="Remove">×</span>
-</span>`).join(''):'<span class="muted">No evilities equipped yet. Tap "Equip Evilities" to add.</span>'}
+${cb.ev.length?`<div class="dlist">
+${cb.ev.map((e,idx)=>{
+const rec=(DB.e||[]).find(r=>r[0]===e.name);
+const desc=rec?rec[4]:(e.desc||'');
+const ic=rec?rec[7]:15;
+return `<div class="drow" style="cursor:default;${e.on?'':'opacity:.5'}">
+<div class="dr-top">
+<div class="dr-l" data-ev-tog="${idx}" style="cursor:pointer">
+${evIcon(ic,'ev-ico')}
+<span class="dr-name" style="${e.on?'':'text-decoration:line-through'}">${esc(e.name)}</span>
 </div>
+<div class="dr-r">
+${e.innate?'<span class="t-gold" style="font-size:11px">Default</span>':`<span class="t-red mono">C${e.cost}</span>`}
+<button class="btn sm" data-ev-tog="${idx}" title="Toggle active">${e.on?'On':'Off'}</button>
+<button class="btn sm" data-ev-rm="${idx}" style="color:var(--red)" title="Remove">×</button>
+</div>
+</div>
+${desc?`<div class="dr-sub"><span class="dr-desc">${esc(desc)}</span></div>`:''}
+</div>`;
+}).join('')}
+</div>`:'<span class="muted">No evilities equipped yet. Tap "Equip Evilities" to add.</span>'}
 </div>
 `;
 }
@@ -1116,7 +1131,7 @@ const idx=S.favs.indexOf(nm);
 if(idx>=0)S.favs.splice(idx,1);else S.favs.push(nm);
 saveState();render();return;
 }
-const t=e.target.closest('button,span[data-ev-rm],span[data-ib-rmprop],span[data-ev-tog]');
+const t=e.target.closest('button,[data-ev-rm],[data-ib-rmprop],[data-ev-tog]');
 if(t){
 if(t.dataset.pg){S.page=+t.dataset.pg;render(true);return;}
 if(t.id==='back-build'){S.tab='b';S.bSub=(S.equipTarget&&S.equipTarget.type==='prop')?'i':'c';S.equipTarget=null;render(true,true);return;}
