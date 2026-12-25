@@ -672,11 +672,35 @@ main.innerHTML=`
 </div>
 <button class="btn sm cyan" id="cb-pick-unit">Change Unit</button>
 </div>
-<div class="toggle-row">
-<button class="tog ${cb.maxLv?'on':''}" data-cbtog="maxLv">Lv ${cb.maxLv?'9999':'1'}</button>
-<button class="tog ${cb.maxClass?'on':''}" data-cbtog="maxClass">${cb.maxClass?'Max':'No'} Class Mastery</button>
-<button class="tog ${cb.maxSeal?'on':''}" data-cbtog="maxSeal">${cb.maxSeal?'Max (90M)':'No'} Power Seal</button>
-<button class="tog ${cb.maxJuice?'on':''}" data-cbtog="maxJuice">${cb.maxJuice?'Max (50M)':'No'} Juice Bar</button>
+<div class="seg-grid">
+<div class="seg-item">
+<span class="seg-lbl">Level</span>
+<div class="seg">
+<button class="seg-opt ${!cb.maxLv?'active':''}" data-cbset="maxLv" data-val="0">Lv 1</button>
+<button class="seg-opt ${cb.maxLv?'active hi':''}" data-cbset="maxLv" data-val="1">Lv 9999</button>
+</div>
+</div>
+<div class="seg-item">
+<span class="seg-lbl">Class Mastery</span>
+<div class="seg">
+<button class="seg-opt ${!cb.maxClass?'active':''}" data-cbset="maxClass" data-val="0">None</button>
+<button class="seg-opt ${cb.maxClass?'active hi':''}" data-cbset="maxClass" data-val="1">Max</button>
+</div>
+</div>
+<div class="seg-item">
+<span class="seg-lbl">Power Seal</span>
+<div class="seg">
+<button class="seg-opt ${!cb.maxSeal?'active':''}" data-cbset="maxSeal" data-val="0">None</button>
+<button class="seg-opt ${cb.maxSeal?'active hi':''}" data-cbset="maxSeal" data-val="1">Max (90M)</button>
+</div>
+</div>
+<div class="seg-item">
+<span class="seg-lbl">Juice Bar</span>
+<div class="seg">
+<button class="seg-opt ${!cb.maxJuice?'active':''}" data-cbset="maxJuice" data-val="0">None</button>
+<button class="seg-opt ${cb.maxJuice?'active hi':''}" data-cbset="maxJuice" data-val="1">Max (50M)</button>
+</div>
+</div>
 </div>
 <div class="sec-h" style="margin-top:8px">
 <h2>Stat Sheet ${selItem?`· <span class="t-gold">+${esc(selItem.name)}</span>`:''}</h2>
@@ -693,9 +717,9 @@ ${d!==null?`<span class="st-d mono ${d>0?'':d<0?'neg':'zero'}">${d>0?'+'+fmt(d):
 }).join('')}
 </div>
 <div class="toggle-row">
-<button class="tog ${S.showCombat?'cyan':''}" data-viewtog="showCombat">Combat Info</button>
-<button class="tog ${S.showApt?'cyan':''}" data-viewtog="showApt">Aptitudes</button>
-<button class="tog ${S.showRes?'cyan':''}" data-viewtog="showRes">Resistances</button>
+<button class="tog ${S.showCombat?'cyan':''}" data-viewtog="showCombat">${S.showCombat?'▾':'▸'} Combat Info</button>
+<button class="tog ${S.showApt?'cyan':''}" data-viewtog="showApt">${S.showApt?'▾':'▸'} Aptitudes</button>
+<button class="tog ${S.showRes?'cyan':''}" data-viewtog="showRes">${S.showRes?'▾':'▸'} Resistances</button>
 </div>
 ${S.showCombat?`<div class="sgrid c3">
 <div class="sbox"><span class="k">Movement</span><span class="v mono">${st.combat.mv} (${st.combat.movType})</span></div>
@@ -782,11 +806,35 @@ ${itemIcon(ib.cat,'ev-ico')}
 <input type="text" id="ib-rename" value="${esc(ib.name)}" placeholder="Item build name..." style="flex:1 1 auto;min-width:0">
 <button class="btn sm gold" id="ib-reinc">Reincarnate</button>
 </div>
-<div class="toggle-row">
-<button class="tog ${ib.maxRarity?'on':''}" data-ibtog="maxRarity">${ib.maxRarity?'Max Rarity (100)':'Default Rarity (0)'}</button>
-<button class="tog ${ib.maxLv?'on':''}" data-ibtog="maxLv">Level ${ib.maxLv?'500':'0'}</button>
-<button class="tog ${ib.maxKb?'on':''}" data-ibtog="maxKb">${ib.maxKb?'Max KB (1,000)':'0 Kill Bonus'}</button>
-<button class="tog ${ib.maxInn?'on':''}" data-ibtog="maxInn">${ib.maxInn?'Max Dual Innocents':'No Innocents'}</button>
+<div class="seg-grid">
+<div class="seg-item">
+<span class="seg-lbl">Rarity</span>
+<div class="seg">
+<button class="seg-opt ${!ib.maxRarity?'active':''}" data-ibset="maxRarity" data-val="0">Default (0)</button>
+<button class="seg-opt ${ib.maxRarity?'active hi':''}" data-ibset="maxRarity" data-val="1">Max (100)</button>
+</div>
+</div>
+<div class="seg-item">
+<span class="seg-lbl">Level</span>
+<div class="seg">
+<button class="seg-opt ${!ib.maxLv?'active':''}" data-ibset="maxLv" data-val="0">Lv 0</button>
+<button class="seg-opt ${ib.maxLv?'active hi':''}" data-ibset="maxLv" data-val="1">Lv 500</button>
+</div>
+</div>
+<div class="seg-item">
+<span class="seg-lbl">Kill Bonus</span>
+<div class="seg">
+<button class="seg-opt ${!ib.maxKb?'active':''}" data-ibset="maxKb" data-val="0">0</button>
+<button class="seg-opt ${ib.maxKb?'active hi':''}" data-ibset="maxKb" data-val="1">Max (1,000)</button>
+</div>
+</div>
+<div class="seg-item">
+<span class="seg-lbl">Dual Innocents</span>
+<div class="seg">
+<button class="seg-opt ${!ib.maxInn?'active':''}" data-ibset="maxInn" data-val="0">None</button>
+<button class="seg-opt ${ib.maxInn?'active hi':''}" data-ibset="maxInn" data-val="1">Max (8×50k)</button>
+</div>
+</div>
 </div>
 ${ib.maxInn?`<div style="margin-top:6px">
 <select id="ib-inn-type" style="width:100%">
@@ -935,7 +983,7 @@ root.innerHTML=`<div class="modal-bg" data-close-modal="1">
 <div class="modal-body">
 <div class="muted" style="margin-bottom:6px">Reincarnating into <b>${esc(target[3])}</b>${innate?` (Innate: <span class="t-cyan">${esc(innate)}</span>)`:''}. Pick properties to carry over (max 7 total):</div>
 <div class="toggle-row" style="margin-bottom:10px">
-${(ib.props||[]).length?(ib.props||[]).map(pn=>`<button class="tog ${keep.has(pn)?'on':''}" data-reinc-keep="${esc(pn)}">${esc(pn)}</button>`).join(''):'<span class="muted">No existing properties to carry over.</span>'}
+${(ib.props||[]).length?(ib.props||[]).map(pn=>`<button class="tog ${keep.has(pn)?'on':''}" data-reinc-keep="${esc(pn)}">${keep.has(pn)?'✓ ':'○ '}${esc(pn)}</button>`).join(''):'<span class="muted">No existing properties to carry over.</span>'}
 </div>
 <button class="btn pri" style="width:100%" id="m-reinc-confirm-diff">Confirm Reincarnation (90% Carry-Over)</button>
 </div>
@@ -1094,7 +1142,7 @@ S.tab='b';S.bSub='i';
 saveState();render(true,true);toast(`Loaded ${nb.name} in Item Build`);return;
 }
 if(t.id==='cb-pick-unit'){S.modal={type:'unit',q:'',flt:'all'};renderModal();return;}
-if(t.dataset.cbtog){const cb=getCharBuild();cb[t.dataset.cbtog]=!cb[t.dataset.cbtog];saveState();render();return;}
+if(t.dataset.cbset){const cb=getCharBuild();cb[t.dataset.cbset]=t.dataset.val==='1';saveState();render();return;}
 if(t.dataset.viewtog){S[t.dataset.viewtog]=!S[t.dataset.viewtog];render();return;}
 if(t.id==='cb-clear-slot-sel'){S.selSlot=-1;render();return;}
 if(t.dataset.slot!==undefined){
@@ -1117,7 +1165,7 @@ if(t.id==='cb-new'){
 const nb=makeDefaultCharBuild({name:'Male Warrior #'+(S.charBuilds.length+1)});
 S.charBuilds.unshift(nb);S.selCharId=nb.id;S.selSlot=-1;saveState();render(true);toast('Created new Character Build');return;
 }
-if(t.dataset.ibtog){const ib=getItemBuild();ib[t.dataset.ibtog]=!ib[t.dataset.ibtog];saveState();render();return;}
+if(t.dataset.ibset){const ib=getItemBuild();ib[t.dataset.ibset]=t.dataset.val==='1';saveState();render();return;}
 if(t.id==='ib-select-item'){S.tab='i';S.page=1;render(true,true);return;}
 if(t.id==='ib-equip-prop'){S.equipTarget={type:'prop'};S.tab='p';S.page=1;render(true,true);return;}
 if(t.dataset.ibRmprop!==undefined){const ib=getItemBuild();ib.props.splice(+t.dataset.ibRmprop,1);saveState();render();return;}
