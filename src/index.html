@@ -20,8 +20,12 @@
       <i class="d7i d7it" style="width:24px;height:24px;background-position:33.3333% 0%" aria-hidden="true"></i>
       <h1 id="page-title">Evilities</h1>
     </div>
-    <div id="tb-meta" class="tb-meta mono"></div>
+    <div style="display:flex;align-items:center;gap:6px;flex:0 0 auto">
+      <div id="tb-meta" class="tb-meta mono"></div>
+      <button id="backup-btn" class="btn sm" type="button" title="Export / Import saved JSON" style="min-height:28px;padding:2px 7px;font-size:11px">Backup</button>
+    </div>
   </header>
+  <input id="import-file" type="file" accept=".json,application/json" hidden>
 
   <main id="main" class="scroll-pane" tabindex="-1"></main>
 

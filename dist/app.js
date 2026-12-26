@@ -1197,6 +1197,25 @@ ${arr.length>1?`<button class="btn sm" data-del-build="${x.id}" data-load-kind="
 <div class="dr-sub no-ico"><span class="dr-meta">${isC?`${esc(x.unit)} · Lv ${x.maxLv?'9999':'1'} · ${x.ev.length} Ev`:`${esc(x.baseName)} · Reinc #${x.reinc} · ${(x.props||[]).length} Props`}</span></div>
 </div>`).join('')}
 </div>
+<div class="row-acts" style="margin-top:10px">
+<button class="btn cyan" style="flex:1" id="m-export-json">Download JSON</button>
+<button class="btn gold" style="flex:1" id="m-import-json">Upload JSON</button>
+</div>
+</div>
+</div>
+</div>`;
+return;
+}
+if(m.type==='backup'){
+root.innerHTML=`<div class="modal-bg" data-close-modal="1">
+<div class="modal-sheet">
+<div class="modal-h"><h3>Backup &amp; Restore Data</h3><button class="btn sm" data-close-modal="1">Close</button></div>
+<div class="modal-body">
+<div class="muted" style="margin-bottom:8px">Saved locally: <b>${S.charBuilds.length}</b> Character Build(s) · <b>${S.itemBuilds.length}</b> Item Build(s) · <b>${S.favs.length}</b> Favorite Evilities.</div>
+<div class="row-acts">
+<button class="btn pri" style="flex:1" id="m-export-json">Download JSON</button>
+<button class="btn cyan" style="flex:1" id="m-import-json">Upload JSON</button>
+</div>
 </div>
 </div>
 </div>`;
@@ -1469,11 +1488,62 @@ if(S.selItemId===id)S.selItemId=S.itemBuilds[0].id;
 }
 saveState();renderModal();render();return;
 }
+if(t.id==='m-export-json'){
+const payload={
+version:3,
+exportedAt:new Date().toISOString(),
+favs:S.favs,
+charBuilds:S.charBuilds,
+selCharId:S.selCharId,
+itemBuilds:S.itemBuilds,
+selItemId:S.selItemId
+};
+const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});
+const url=URL.createObjectURL(blob);
+const a=document.createElement('a');
+a.href=url;a.download=`disgaea7-wiki-backup-${new Date().toISOString().slice(0,10)}.json`;
+document.body.appendChild(a);a.click();a.remove();
+setTimeout(()=>URL.revokeObjectURL(url),1000);
+toast('Downloaded backup JSON');return;
+}
+if(t.id==='m-import-json'){
+const inp=$('#import-file');
+if(inp){inp.value='';inp.click();}
+return;
+}
 if(t.dataset.loadBuild){
 const id=t.dataset.loadBuild,isC=t.dataset.loadKind==='c';
 if(isC){S.selCharId=id;S.selSlot=-1;}else{S.selItemId=id;}
 S.modal=null;saveState();renderModal();render(true);return;
 }
+});
+$('#backup-btn').addEventListener('click',()=>{S.modal={type:'backup'};renderModal();});
+$('#import-file').addEventListener('change',e=>{
+const file=e.target.files&&e.target.files[0];if(!file)return;
+const reader=new FileReader();
+reader.onload=()=>{
+try{
+const data=JSON.parse(String(reader.result||''));
+if(!data||typeof data!=='object'||(!Array.isArray(data.charBuilds)&&!Array.isArray(data.itemBuilds)&&!Array.isArray(data.favs))){
+toast('Invalid backup JSON file');return;
+}
+if(Array.isArray(data.favs))S.favs=data.favs;
+if(Array.isArray(data.charBuilds)&&data.charBuilds.length){
+S.charBuilds=data.charBuilds;
+S.selCharId=(data.selCharId&&S.charBuilds.some(c=>c.id===data.selCharId))?data.selCharId:S.charBuilds[0].id;
+}
+if(Array.isArray(data.itemBuilds)&&data.itemBuilds.length){
+S.itemBuilds=data.itemBuilds;
+S.selItemId=(data.selItemId&&S.itemBuilds.some(x=>x.id===data.selItemId))?data.selItemId:S.itemBuilds[0].id;
+}
+S.selSlot=-1;S.modal=null;
+saveState();renderModal();render(true);
+toast(`Imported ${S.charBuilds.length} char, ${S.itemBuilds.length} item builds`);
+}catch{
+toast('Could not parse JSON file');
+}
+};
+reader.readAsText(file);
 });
 if('serviceWorker' in navigator){
 let swRefreshed=false;
