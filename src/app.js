@@ -20,13 +20,15 @@ const PR_TIERS=['Common','Rare','Legendary','Unique'];
 const SLOT_NAMES=['Weapon','Acc 1','Acc 2','Acc 3'];
 const PER_PAGE=40;
 
-// Post-Update / Disgaea 7 Complete Caps
+// Post-Update / Disgaea 7 Complete Caps (verified from Delpolo update_summary.csv)
 const CAP_LVUP=50000000;
 const CAP_JUICE=50000000;
+const CAP_JUICE_HPSP=3000000000;
 const CAP_SEAL=90000000;
+const CAP_SEAL_HPSP=9000000000;
 const CAP_APT=500;
 const CAP_STAT=999999999;
-const CAP_HPSP=9999999999;
+const CAP_HPSP=99999999999;
 const CAP_ITEM_STAT=99999999;
 
 // 16 HD Disgaea 7 Evility Category Icons (icons.webp 4x4)
@@ -111,6 +113,7 @@ function makeDefaultItemBuild(overrides){
     maxLv:false,
     maxKb:false,
     maxInn:false,
+    maxEnh:false,
     innType:'all',
     reinc:0,
     inherited:[0,0,0,0,0,0,0,0],
@@ -125,6 +128,7 @@ function makeDefaultCharBuild(overrides){
     maxLv:false,
     maxClass:false,
     maxApt:false,
+    maxBills:false,
     maxSeal:false,
     maxJuice:false,
     equipIds:[null,null,null,null], // references itemBuilds by id
@@ -257,16 +261,15 @@ function toast(msg){
   toastTimer=setTimeout(()=>el.classList.remove('show'),1800);
 }
 
-// --- ITEM STATS MATH (Post-Update D7 Complete: Lv 0..500, KB 0..1000, Rarity 0..100, 90% Reinc) ---
+// --- ITEM STATS MATH (Post-Update D7 Complete: Lv 0..500, KB 0..1000, Rarity 0..100, 14x Enhancements, 90% Reinc) ---
 function calcItemBuildStats(it){
   const rarity=it.maxRarity?100:0;
   const lv=it.maxLv?500:0;
   const kb=it.maxKb?1000:0;
   const rarityMult=1+(rarity/100);
   const lvKbMult=1+((lv+kb)/100);
-  const enhMult=(it.maxLv||it.maxKb)?1.15:1.0;
 
-  // Dual-stat innocents: 8 slots x 50,000 each = 400,000 per stat in the pair (or 100,000 per stat when spread across all 8)
+  // Dual-stat innocents: 8 slots x 50,000 each = 400,000 per stat in the pair (or 100,000 per stat across all 8)
   const innFlat=[0,0,0,0,0,0,0,0];
   if(it.maxInn){
     const pair=DUAL_INNOCENTS.find(d=>d.id===it.innType)||DUAL_INNOCENTS[0];
@@ -274,19 +277,33 @@ function calcItemBuildStats(it){
     for(const idx of pair.stats)innFlat[idx]=perStat;
   }
 
+  // Exact D7 Item Stat Enhancements: 3x Little (3) + 2x Normal (6) + 1x A Lot (5) = 14 Little increases per stat
+  // Formula per Little increase: base += floor(base * rank / 2500 + innLevel / 10000) * (HP/SP ? 2 : 1) + 10
+  const rk=Math.max(1,it.rank||1);
   const total=new Array(8).fill(0);
   const active=new Array(8).fill(0);
   for(let i=0;i<8;i++){
-    const b=it.base[i]||0;
-    const enhBase=b>0?Math.floor(b*enhMult):0;
-    const act=Math.floor(enhBase*rarityMult*lvKbMult);
+    let b=it.base[i]||0;
+    if(it.maxEnh){
+      const multHpSp=i<2?2:1;
+      for(let s=0;s<14;s++){
+        b+=Math.floor((b*rk/2500)+(innFlat[i]/10000))*multHpSp+10;
+      }
+    }
+    const act=Math.floor(b*rarityMult*lvKbMult);
     active[i]=act;
     total[i]=Math.min(CAP_ITEM_STAT,act+(it.inherited[i]||0)+innFlat[i]);
   }
-  return {total,active,innFlat,rarity,lv,kb,mult:rarityMult*lvKbMult};
+  // Exact D7 Utility Enhancements (persists through reincarnations): +1 MV, +5 JM, +1 Range, +1 Counter, +3% Crit
+  const mv=(it.mv||0)+(it.maxEnh?1:0);
+  const jm=(it.jm||0)+(it.maxEnh?5:0);
+  const rng=(it.rng||0)+(it.maxEnh?1:0);
+  const ctr=(it.ctr||0)+(it.maxEnh?1:0);
+  const crt=(it.crt||0)+(it.maxEnh?3:0);
+  return {total,active,innFlat,mv,jm,rng,ctr,crt,rarity,lv,kb,mult:rarityMult*lvKbMult};
 }
 
-// --- CHARACTER STATS MATH (Post-Update D7 Complete: 50M LvUp, 50M Juice, 90M Seal, 500% Apt, 999.9M Cap) ---
+// --- CHARACTER STATS MATH (Post-Update D7 Complete: 50M LvUp, 50M/3B Juice, 90M/9B Seal, 500% Apt, 999.9M/99.9B Cap) ---
 function calcCharBuildStats(cb){
   const u=getUnit(cb.unit);
   const base=u[3];
@@ -298,12 +315,15 @@ function calcCharBuildStats(cb){
   const prMap=new Map((DB.p||[]).map(r=>[r[0].toLowerCase(),r[6]||{}]));
 
   let stPct=0,apPct=0,dpPct=0,dmPct=0,dtPct=0,crAdd=0,cdPct=0,extraHits=0;
-  let aptAdd=0,mvAdd=0,jmAdd=0,ctrAdd=0,rngAdd=0,movType=cbt[1];
+  let aptAdd=0,mvAdd=0,jmAdd=0,ctrAdd=0,rngAdd=0,thrAdd=0,movType=cbt[1];
   let beltBoost=0,weaponBoost=0,glassesBoost=0;
   const perStatPct=[0,0,0,0,0,0,0,0];
   const saptAdd=[0,0,0,0,0,0,0,0];
   const eRes=u[7].slice();
   const wRes=u[6].slice();
+
+  // Exact D7 Dark Assembly Character Bills: +3 Move, +15 Jump, +3 Throw, +3 Counter
+  if(cb.maxBills){mvAdd+=3;jmAdd+=15;thrAdd+=3;ctrAdd+=3;}
 
   let uSlots=0,cSlots=0;
   for(const e of cb.ev){
@@ -338,13 +358,17 @@ function calcCharBuildStats(cb){
 
   // Equipped items & their properties
   const eqItems=cb.equipIds.map(id=>id?S.itemBuilds.find(x=>x.id===id)||null:null);
+  const eqCalc=eqItems.map(it=>it?calcItemBuildStats(it):null);
   let epicCount=0,swingCount=0;
-  for(const it of eqItems){
-    if(!it)continue;
+  for(let sIdx=0;sIdx<eqItems.length;sIdx++){
+    const it=eqItems[sIdx],ic=eqCalc[sIdx];
+    if(!it||!ic)continue;
     if(it.maxRarity)epicCount++;
-    mvAdd+=(it.mv||0);
-    jmAdd+=(it.jm||0);
-    crAdd+=(it.crt||0);
+    mvAdd+=ic.mv;
+    jmAdd+=ic.jm;
+    rngAdd+=ic.rng;
+    ctrAdd+=ic.ctr;
+    crAdd+=ic.crt;
     for(const pn of (it.props||[])){
       const pl=pn.toLowerCase();
       const pfx=prMap.get(pl)||{};
@@ -380,16 +404,12 @@ function calcCharBuildStats(cb){
     return Math.min(CAP_LVUP,v);
   });
 
-  // Juice Bar (+50M Post-Update) & Seal of Power (+90M Post-Update)
-  const juiceAdd=cb.maxJuice?CAP_JUICE:0;
-  const sealAdd=cb.maxSeal?CAP_SEAL:0;
-
   // Equipment effective stat contributions per slot
   const rarityMatch=Math.max(0,(epicCount-1)*5);
   const masteryBonus=cb.maxLv?200:0;
   const slotContrib=eqItems.map((it,sIdx)=>{
-    if(!it)return [0,0,0,0,0,0,0,0];
-    const ist=calcItemBuildStats(it).total;
+    if(!it||!eqCalc[sIdx])return [0,0,0,0,0,0,0,0];
+    const ist=eqCalc[sIdx].total;
     const mAdd=sIdx===0?masteryBonus:0;
     const catL=(it.cat||'').toLowerCase();
     const bnL=(it.baseName||'').toLowerCase();
@@ -409,6 +429,8 @@ function calcCharBuildStats(cb){
   const slotDelta=slotContrib.map(sc=>sc.map((v,i)=>Math.floor(v*Math.max(0.1,1+(stPct+perStatPct[i])/100))));
 
   for(let i=0;i<8;i++){
+    const juiceAdd=cb.maxJuice?(i<2?CAP_JUICE_HPSP:CAP_JUICE):0;
+    const sealAdd=cb.maxSeal?(i<2?CAP_SEAL_HPSP:CAP_SEAL):0;
     const raw=lvStats[i]+juiceAdd+sealAdd+eqTotal[i];
     const mult=Math.max(0.1,1+(stPct+perStatPct[i])/100);
     const cap=i<2?CAP_HPSP:CAP_STAT;
@@ -420,7 +442,7 @@ function calcCharBuildStats(cb){
     movType:MOV_TYPES[movType]||'Normal',
     jm:cbt[2]+jmAdd,
     atkRange:cbt[3]+rngAdd,
-    throwRange:cbt[4],
+    throwRange:cbt[4]+thrAdd,
     counter:cbt[5]+ctrAdd,
     crit:Math.min(100,Math.max(0,cbt[6]+crAdd))
   };
@@ -907,6 +929,13 @@ function renderCharBuild(main){
           </div>
         </div>
         <div class="seg-item">
+          <span class="seg-lbl">Bills</span>
+          <div class="seg">
+            <button class="seg-opt ${!cb.maxBills?'active':''}" data-cbset="maxBills" data-val="0">None</button>
+            <button class="seg-opt ${cb.maxBills?'active hi':''}" data-cbset="maxBills" data-val="1">Max</button>
+          </div>
+        </div>
+        <div class="seg-item">
           <span class="seg-lbl">Seal</span>
           <div class="seg">
             <button class="seg-opt ${!cb.maxSeal?'active':''}" data-cbset="maxSeal" data-val="0">0</button>
@@ -1091,6 +1120,13 @@ function renderItemBuild(main){
             <button class="seg-opt ${ib.maxInn?'active hi':''}" data-ibset="maxInn" data-val="1">Max</button>
           </div>
         </div>
+        <div class="seg-item">
+          <span class="seg-lbl">Enh</span>
+          <div class="seg">
+            <button class="seg-opt ${!ib.maxEnh?'active':''}" data-ibset="maxEnh" data-val="0">None</button>
+            <button class="seg-opt ${ib.maxEnh?'active hi':''}" data-ibset="maxEnh" data-val="1">Max</button>
+          </div>
+        </div>
       </div>
       ${ib.maxInn?`<div style="margin-top:6px">
         <select id="ib-inn-type" style="width:100%">
@@ -1100,7 +1136,7 @@ function renderItemBuild(main){
 
       <div class="sec-h" style="margin-top:8px">
         <h2>Item Stats</h2>
-        <span class="muted mono">MV ${ib.mv||0} · JM ${ib.jm||0} · CRT ${ib.crt||0}%</span>
+        <span class="muted mono">MV ${st.mv} · JM ${st.jm} · RNG ${st.rng} · CTR ${st.ctr} · CRT ${st.crt}%</span>
       </div>
       <div class="stat-table">
         ${STATS.map((sn,i)=>{
