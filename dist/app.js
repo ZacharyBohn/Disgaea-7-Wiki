@@ -1192,7 +1192,7 @@ root.innerHTML=`<div class="modal-bg" data-close-modal="1">
 ${arr.map(x=>`<div class="drow ${x.id===curId?'open':''}" data-load-build="${x.id}" data-load-kind="${isC?'c':'i'}">
 <div class="dr-top">
 <span class="dr-name">${esc(x.name)} ${x.id===curId?'<span class="t-grn">(Active)</span>':''}</span>
-${arr.length>1?`<button class="btn sm" data-del-build="${x.id}" data-load-kind="${isC?'c':'i'}">Delete</button>`:''}
+${arr.length>1?`<button class="btn sm danger" data-del-build="${x.id}" data-load-kind="${isC?'c':'i'}">Delete</button>`:''}
 </div>
 <div class="dr-sub no-ico"><span class="dr-meta">${isC?`${esc(x.unit)} · Lv ${x.maxLv?'9999':'1'} · ${x.ev.length} Ev`:`${esc(x.baseName)} · Reinc #${x.reinc} · ${(x.props||[]).length} Props`}</span></div>
 </div>`).join('')}
