@@ -141,6 +141,8 @@ html,body{
 .drow:last-child{border-bottom:0}
 .drow:active{background:#181E2E}
 .drow.open{background:#161C2B}
+.drow.ev-uniq{background:#29121A;border-left:3px solid var(--red)}
+.drow.pr-leg{background:#28210E;border-left:3px solid var(--gold)}
 .dr-top{display:flex;align-items:center;justify-content:space-between;gap:6px}
 .dr-l{display:flex;align-items:center;gap:7px;min-width:0;flex:1 1 auto}
 .dr-name{font-weight:700;font-size:13.5px;color:var(--txt);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

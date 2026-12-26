@@ -15,10 +15,10 @@ const STATS=['HP','SP','ATK','DEF','INT','RES','HIT','SPD'];
 const W_RES=['Fist','Sword','Spear','Bow','Gun','Axe','Staff','Monster'];
 const E_RES=['Fire','Wind','Ice','Star'];
 const MOV_TYPES=['Normal','Flying','Warp'];
-const EV_TYPES=['Generic','Unique','G-Unique','Enemy'];
+const EV_TYPES=['Generic','Unique','Generic Unique','Enemy'];
 const PR_TIERS=['Common','Rare','Legendary','Unique'];
 const SLOT_NAMES=['Weapon','Acc 1','Acc 2','Acc 3'];
-const PER_PAGE=40;
+const CHUNK=60;
 
 // Post-Update / Disgaea 7 Complete Caps (verified from Delpolo update_summary.csv)
 const CAP_LVUP=50000000;
@@ -129,6 +129,7 @@ function makeDefaultCharBuild(overrides){
     maxClass:false,
     maxApt:false,
     maxBills:false,
+    maxSlots:false,
     maxSeal:false,
     maxJuice:false,
     equipIds:[null,null,null,null], // references itemBuilds by id
@@ -142,12 +143,12 @@ const S={
   bSub:'c', // c (Character Build) | i (Item Build)
   q:'',
   filterOpen:false,
-  page:1,
   expanded:new Set(),
 
   // Evilities filters/sort
   evFlt:'all', // all | fav | 0 | 1 | 2
   evSort:'id', // id | cost_asc | cost_desc | name
+  evAttainable:true, // default ON: only attainable evilities
   evCat:0,
   favs:[], // array of evility names
 
@@ -466,7 +467,7 @@ function calcCharBuildStats(cb){
 
 // --- FILTER / SORT POPUP RENDERING ---
 function hasActiveFilter(){
-  if(S.tab==='e')return S.evFlt!=='all'||S.evSort!=='id';
+  if(S.tab==='e')return S.evFlt!=='all'||S.evSort!=='id'||!S.evAttainable;
   if(S.tab==='i')return S.itFlt!=='all'||S.itSort!=='rank';
   if(S.tab==='p')return S.prFlt!=='all'||S.prSort!=='leg';
   return false;
@@ -491,9 +492,10 @@ function renderFilterPop(){
       <div class="fp-sec">
         <div class="fp-lbl">Filter Evilities</div>
         <div class="fp-chips">
-          ${[['all','All'],['fav','★ Favorites'],['0','Generic'],['1','Unique'],['2','G-Unique']].map(([k,l])=>
+          ${[['all','All'],['fav','★ Favorites'],['0','Generic'],['1','Unique'],['2','Generic Unique']].map(([k,l])=>
             `<button class="chip ${S.evFlt===k?'active':''}" data-evflt="${k}">${l}</button>`
           ).join('')}
+          <button class="chip ${S.evAttainable?'active':''}" id="fp-ev-att">${S.evAttainable?'✓ ':''}Attainable Only</button>
         </div>
       </div>
       <div class="fp-sec">
@@ -579,17 +581,17 @@ async function render(resetMain=false,resetStrip=false){
     title.textContent='Evilities';
     qEl.placeholder='Search evilities, sources, effects...';
     ctx.innerHTML=`<div class="ico-strip">${EV_CATS.map(([id,lb])=>`<button class="ic-btn ${S.evCat===id?'active':''}" data-evcat="${id}" title="${lb}">${evIcon(id)}${id===0?'<span>All</span>':''}</button>`).join('')}</div>`;
-    await renderEvilities(main,meta);
+    await renderEvilities(main,meta,!resetMain);
   }else if(S.tab==='i'){
     title.textContent='Items';
     qEl.placeholder='Search items, properties, locations...';
     ctx.innerHTML=`<div class="ico-strip">${IT_CATS.map(([id,lb])=>`<button class="ic-btn ${S.itCat===id?'active':''}" data-itcat="${id}" title="${lb}">${itemIcon(id)}${id===-1?'<span>All</span>':''}</button>`).join('')}</div>`;
-    await renderItems(main,meta);
+    await renderItems(main,meta,!resetMain);
   }else if(S.tab==='p'){
     title.textContent='Properties';
     qEl.placeholder='Search item properties, innate items...';
     ctx.innerHTML='';
-    await renderProperties(main,meta);
+    await renderProperties(main,meta,!resetMain);
   }else if(S.tab==='b'){
     await Promise.all([loadData('u'),loadData('e'),loadData('p'),loadData('i')]);
     ctx.innerHTML=`<div class="subtabs">
@@ -620,30 +622,38 @@ async function render(resetMain=false,resetStrip=false){
   main.scrollTop=resetMain?0:prevMainY;
 }
 
-function pagerHtml(page,totalPages,totalItems){
-  if(totalItems<=PER_PAGE)return '';
-  const s=(page-1)*PER_PAGE+1,e=Math.min(totalItems,page*PER_PAGE);
-  return `<div class="pager">
-    <span class="muted mono">${s}–${e} of ${totalItems}</span>
-    <div class="pg-btns">
-      <button class="pg-btn" data-pg="1" ${page<=1?'disabled':''}>«</button>
-      <button class="pg-btn" data-pg="${page-1}" ${page<=1?'disabled':''}>‹</button>
-      <span class="pg-btn mono" style="pointer-events:none;background:var(--bg)">${page}/${totalPages}</span>
-      <button class="pg-btn" data-pg="${page+1}" ${page>=totalPages?'disabled':''}>›</button>
-      <button class="pg-btn" data-pg="${totalPages}" ${page>=totalPages?'disabled':''}>»</button>
-    </div>
-  </div>`;
+// --- DYNAMIC INFINITE SCROLL LIST ENGINE (no pagination!) ---
+const VL={items:[],shown:0,rowFn:null};
+function mountList(main,bannerHtml,items,rowFn,preserveCount){
+  VL.items=items;VL.rowFn=rowFn;
+  if(!items.length){
+    VL.shown=0;
+    main.innerHTML=bannerHtml+'<div class="empty">No results match your search or filter.</div>';
+    return;
+  }
+  const count=Math.min(items.length,Math.max(CHUNK,preserveCount?VL.shown:CHUNK));
+  VL.shown=count;
+  main.innerHTML=bannerHtml+'<div class="dlist" id="vlist">'+items.slice(0,count).map(rowFn).join('')+'</div>';
+}
+function appendMore(){
+  if(!VL.rowFn||VL.shown>=VL.items.length)return;
+  const el=$('#vlist');if(!el)return;
+  const next=Math.min(VL.items.length,VL.shown+CHUNK);
+  el.insertAdjacentHTML('beforeend',VL.items.slice(VL.shown,next).map(VL.rowFn).join(''));
+  VL.shown=next;
 }
 
 // --- EVILITIES TAB ---
-async function renderEvilities(main,meta){
+async function renderEvilities(main,meta,preserveCount){
   await loadData('e');
   const q=S.q.trim().toLowerCase();
   const favSet=new Set(S.favs);
   const cb=getCharBuild();
   const eqSet=new Set(cb.ev.map(x=>x.name));
+  const innateSet=new Set(cb.ev.filter(x=>x.innate).map(x=>x.name));
 
   let list=DB.e.map((r,idx)=>({r,id:idx})).filter(({r})=>{
+    if(S.evAttainable&&r[8]===0)return false;
     if(S.evCat>0&&r[7]!==S.evCat)return false;
     if(S.evFlt==='fav'&&!favSet.has(r[0]))return false;
     if((S.evFlt==='0'||S.evFlt==='1'||S.evFlt==='2')&&String(r[2])!==S.evFlt)return false;
@@ -657,25 +667,12 @@ async function renderEvilities(main,meta){
   else list.sort((a,b)=>a.id-b.id);
 
   meta.textContent=`${list.length} / ${DB.e.length}`;
-  const tp=Math.max(1,Math.ceil(list.length/PER_PAGE));
-  if(S.page>tp)S.page=1;
-  const slice=list.slice((S.page-1)*PER_PAGE,S.page*PER_PAGE);
+  const banner=(S.equipTarget&&S.equipTarget.type==='ev')?`<div class="equip-banner">
+    <span>Equipping to <b>${esc(cb.name)}</b> (${cb.ev.length} equipped)</span>
+    <button class="btn sm cyan" id="back-build">Done</button>
+  </div>`:'';
 
-  let html='';
-  if(S.equipTarget&&S.equipTarget.type==='ev'){
-    html+=`<div class="equip-banner">
-      <span>Equipping to <b>${esc(cb.name)}</b> (${cb.ev.length} equipped)</span>
-      <button class="btn sm cyan" id="back-build">Done</button>
-    </div>`;
-  }
-
-  if(!slice.length){
-    main.innerHTML=html+'<div class="empty">No evilities match your search or filter.</div>';
-    return;
-  }
-
-  const innateSet=new Set(cb.ev.filter(x=>x.innate).map(x=>x.name));
-  html+='<div class="dlist">'+slice.map(({r,id})=>{
+  mountList(main,banner,list,({r,id})=>{
     const key='e_'+id;
     const open=S.expanded.has(key);
     const isFav=favSet.has(r[0]);
@@ -707,13 +704,12 @@ async function renderEvilities(main,meta){
         </div>
       </div>`:''}
     </div>`;
-  }).join('')+'</div>'+pagerHtml(S.page,tp,list.length);
-  main.innerHTML=html;
+  },preserveCount);
 }
 
 // --- ITEMS TAB ---
 const STAT_SORT_IDX={hp:0,sp:1,atk:2,def:3,int:4,res:5,hit:6,spd:7,mv:8,jm:9,crt:10};
-async function renderItems(main,meta){
+async function renderItems(main,meta,preserveCount){
   await loadData('i');
   const q=S.q.trim().toLowerCase();
   const cb=getCharBuild();
@@ -731,7 +727,6 @@ async function renderItems(main,meta){
   });
 
   if(S.itSort==='rank'){
-    // Highest rank first (Carnage Rank 40 first!)
     list.sort((a,b)=>{
       const ra=(a.r[0]*100)+(a.r[4]||0),rb=(b.r[0]*100)+(b.r[4]||0);
       if(rb!==ra)return rb-ra;
@@ -747,28 +742,16 @@ async function renderItems(main,meta){
   }
 
   meta.textContent=`${list.length} / ${DB.i.length}`;
-  const tp=Math.max(1,Math.ceil(list.length/PER_PAGE));
-  if(S.page>tp)S.page=1;
-  const slice=list.slice((S.page-1)*PER_PAGE,S.page*PER_PAGE);
-
-  let html='';
-  if(S.equipTarget&&S.equipTarget.type==='item'){
-    const sl=SLOT_NAMES[S.equipTarget.slot]||'Slot';
-    html+=`<div class="equip-banner">
-      <span>Pick item for <b>${esc(cb.name)} · ${sl}</b></span>
-      <button class="btn sm cyan" id="back-build">Cancel</button>
-    </div>`;
-  }
-
-  if(!slice.length){
-    main.innerHTML=html+'<div class="empty">No items match your search or filter.</div>';
-    return;
-  }
+  const banner=(S.equipTarget&&S.equipTarget.type==='item')?`<div class="equip-banner">
+    <span>Pick item for <b>${esc(cb.name)} · ${SLOT_NAMES[S.equipTarget.slot]||'Slot'}</b></span>
+    <button class="btn sm cyan" id="back-build">Cancel</button>
+  </div>`:'';
 
   const sortIdx=S.itSort in STAT_SORT_IDX?STAT_SORT_IDX[S.itSort]:-1;
   const statLabels=['HP','SP','ATK','DEF','INT','RES','HIT','SPD','MV','JM','CRT'];
+  const targetSlot=(S.equipTarget&&S.equipTarget.type==='item')?S.equipTarget.slot:-1;
 
-  html+='<div class="dlist">'+slice.map(({r,id})=>{
+  mountList(main,banner,list,({r,id})=>{
     const key='i_'+id;
     const open=S.expanded.has(key);
     const cat=DB.cats[r[2]]||'Item';
@@ -781,7 +764,6 @@ async function renderItems(main,meta){
       for(let i=0;i<Math.min(8,st.length);i++)if(st[i]>bv){bv=st[i];bi=i;}
       topStat=bv>0?`${STATS[bi]} ${fmt(bv)}`:'';
     }
-    const targetSlot=(S.equipTarget&&S.equipTarget.type==='item')?S.equipTarget.slot:-1;
     return `<div class="drow ${open?'open':''}" data-exp="${key}">
       <div class="dr-top">
         <div class="dr-l">
@@ -808,12 +790,11 @@ async function renderItems(main,meta){
         </div>
       </div>`:''}
     </div>`;
-  }).join('')+'</div>'+pagerHtml(S.page,tp,list.length);
-  main.innerHTML=html;
+  },preserveCount);
 }
 
 // --- PROPERTIES TAB ---
-async function renderProperties(main,meta){
+async function renderProperties(main,meta,preserveCount){
   await Promise.all([loadData('p'),loadData('i')]);
   const q=S.q.trim().toLowerCase();
   const ib=getItemBuild();
@@ -827,7 +808,6 @@ async function renderProperties(main,meta){
   });
 
   if(S.prSort==='leg'){
-    // Legendary (2) first, then Unique (3), then Common (0), then A-Z
     const order={2:0,3:1,0:2};
     list.sort((a,b)=>((order[a.r[1]]??9)-(order[b.r[1]]??9))||a.r[0].localeCompare(b.r[0]));
   }else{
@@ -835,24 +815,12 @@ async function renderProperties(main,meta){
   }
 
   meta.textContent=`${list.length} / ${DB.p.length}`;
-  const tp=Math.max(1,Math.ceil(list.length/PER_PAGE));
-  if(S.page>tp)S.page=1;
-  const slice=list.slice((S.page-1)*PER_PAGE,S.page*PER_PAGE);
+  const banner=(S.equipTarget&&S.equipTarget.type==='prop')?`<div class="equip-banner">
+    <span>Equipping to <b>${esc(ib.name)}</b> (${(ib.props||[]).length}/7)</span>
+    <button class="btn sm cyan" id="back-build">Done</button>
+  </div>`:'';
 
-  let html='';
-  if(S.equipTarget&&S.equipTarget.type==='prop'){
-    html+=`<div class="equip-banner">
-      <span>Equipping to <b>${esc(ib.name)}</b> (${(ib.props||[]).length}/7)</span>
-      <button class="btn sm cyan" id="back-build">Done</button>
-    </div>`;
-  }
-
-  if(!slice.length){
-    main.innerHTML=html+'<div class="empty">No properties match your search or filter.</div>';
-    return;
-  }
-
-  html+='<div class="dlist">'+slice.map(({r,id})=>{
+  mountList(main,banner,list,({r,id})=>{
     const key='p_'+id;
     const open=S.expanded.has(key);
     const isEq=eqSet.has(r[0]);
@@ -878,8 +846,7 @@ async function renderProperties(main,meta){
         </div>
       </div>`:''}
     </div>`;
-  }).join('')+'</div>'+pagerHtml(S.page,tp,list.length);
-  main.innerHTML=html;
+  },preserveCount);
 }
 
 // --- BUILD TAB: CHARACTER BUILD ---
@@ -933,6 +900,13 @@ function renderCharBuild(main){
           <div class="seg">
             <button class="seg-opt ${!cb.maxBills?'active':''}" data-cbset="maxBills" data-val="0">None</button>
             <button class="seg-opt ${cb.maxBills?'active hi':''}" data-cbset="maxBills" data-val="1">Max</button>
+          </div>
+        </div>
+        <div class="seg-item">
+          <span class="seg-lbl">Slots</span>
+          <div class="seg">
+            <button class="seg-opt ${!cb.maxSlots?'active':''}" data-cbset="maxSlots" data-val="0">24/3</button>
+            <button class="seg-opt ${cb.maxSlots?'active hi':''}" data-cbset="maxSlots" data-val="1">Baal 30/4</button>
           </div>
         </div>
         <div class="seg-item">
@@ -1035,7 +1009,7 @@ function renderCharBuild(main){
 
     <div class="card">
       <div class="card-h" style="margin-bottom:6px">
-        <div class="card-t">Evilities <span class="muted mono">U:${st.uSlots}/4 · C:${st.cSlots}/24</span></div>
+        <div class="card-t">Evilities <span class="muted mono"><span class="${st.uSlots>(cb.maxSlots?4:3)?'t-red':''}">U:${st.uSlots}/${cb.maxSlots?4:3}</span> · <span class="${st.cSlots>(cb.maxSlots?30:24)?'t-red':''}">C:${st.cSlots}/${cb.maxSlots?30:24}</span></span></div>
         <button class="btn sm pri" id="cb-equip-ev">Equip Evilities</button>
       </div>
       ${cb.ev.length?`<div class="dlist">
@@ -1043,7 +1017,8 @@ function renderCharBuild(main){
           const rec=(DB.e||[]).find(r=>r[0]===e.name);
           const desc=rec?rec[4]:(e.desc||'');
           const ic=rec?rec[7]:15;
-          return `<div class="drow" style="cursor:default;${e.on?'':'opacity:.5'}">
+          const isUniq=(e.type===1||e.type===2||e.innate);
+          return `<div class="drow ${isUniq?'ev-uniq':''}" style="cursor:default;${e.on?'':'opacity:.5'}">
             <div class="dr-top">
               <div class="dr-l" data-ev-tog="${idx}" style="cursor:pointer">
                 ${evIcon(ic,'ev-ico')}
@@ -1162,7 +1137,7 @@ function renderItemBuild(main){
           const tier=rec?rec[1]:0;
           const isInnate=ib.innateProp===pn;
           const tc=tier===2?'t-gold':tier===3?'t-red':'t-mut';
-          return `<div class="drow" style="cursor:default">
+          return `<div class="drow ${tier===2?'pr-leg':''}" style="cursor:default">
             <div class="dr-top">
               <div class="dr-l"><span class="dr-name">${esc(pn)}</span></div>
               <div class="dr-r">
@@ -1375,7 +1350,6 @@ $('#tabs').addEventListener('click',e=>{
   const b=e.target.closest('.tab');if(!b)return;
   S.tab=b.dataset.tab;
   S.filterOpen=false;
-  S.page=1;
   if(S.tab==='b')S.equipTarget=null;
   render(true,true);
 });
@@ -1388,18 +1362,19 @@ $('#filter-btn').addEventListener('click',()=>{
 $('#filter-pop').addEventListener('click',e=>{
   const t=e.target.closest('button');if(!t)return;
   if(t.id==='fp-close'){S.filterOpen=false;renderFilterPop();return;}
+  if(t.id==='fp-ev-att'){S.evAttainable=!S.evAttainable;render(true);return;}
   if(t.id==='fp-reset'){
-    if(S.tab==='e'){S.evFlt='all';S.evSort='id';}
+    if(S.tab==='e'){S.evFlt='all';S.evSort='id';S.evAttainable=true;}
     if(S.tab==='i'){S.itFlt='all';S.itSort='rank';}
     if(S.tab==='p'){S.prFlt='all';S.prSort='leg';}
-    S.page=1;render(true);return;
+    render(true);return;
   }
-  if(t.dataset.evflt){S.evFlt=t.dataset.evflt;S.page=1;render(true);return;}
-  if(t.dataset.evsort){S.evSort=t.dataset.evsort;S.page=1;render(true);return;}
-  if(t.dataset.itflt){S.itFlt=t.dataset.itflt;S.page=1;render(true);return;}
-  if(t.dataset.itsort){S.itSort=t.dataset.itsort;S.page=1;render(true);return;}
-  if(t.dataset.prflt){S.prFlt=t.dataset.prflt;S.page=1;render(true);return;}
-  if(t.dataset.prsort){S.prSort=t.dataset.prsort;S.page=1;render(true);return;}
+  if(t.dataset.evflt){S.evFlt=t.dataset.evflt;render(true);return;}
+  if(t.dataset.evsort){S.evSort=t.dataset.evsort;render(true);return;}
+  if(t.dataset.itflt){S.itFlt=t.dataset.itflt;render(true);return;}
+  if(t.dataset.itsort){S.itSort=t.dataset.itsort;render(true);return;}
+  if(t.dataset.prflt){S.prFlt=t.dataset.prflt;render(true);return;}
+  if(t.dataset.prsort){S.prSort=t.dataset.prsort;render(true);return;}
 });
 
 const qIn=$('#q'),qClr=$('#q-clear');
@@ -1407,16 +1382,21 @@ let qTimer;
 qIn.addEventListener('input',()=>{
   S.q=qIn.value;qClr.hidden=!S.q;
   clearTimeout(qTimer);
-  qTimer=setTimeout(()=>{S.page=1;render(true);},90);
+  qTimer=setTimeout(()=>render(true),90);
 });
-qClr.addEventListener('click',()=>{S.q='';qIn.value='';qClr.hidden=true;S.page=1;render(true);});
+qClr.addEventListener('click',()=>{S.q='';qIn.value='';qClr.hidden=true;render(true);});
 
 $('#ctx-bar').addEventListener('click',e=>{
   const t=e.target.closest('button');if(!t)return;
-  if(t.dataset.evcat!==undefined){S.evCat=+t.dataset.evcat;S.page=1;render(true);return;}
-  if(t.dataset.itcat!==undefined){S.itCat=+t.dataset.itcat;S.page=1;render(true);return;}
+  if(t.dataset.evcat!==undefined){S.evCat=+t.dataset.evcat;render(true);return;}
+  if(t.dataset.itcat!==undefined){S.itCat=+t.dataset.itcat;render(true);return;}
   if(t.dataset.bsub){S.bSub=t.dataset.bsub;render(true);return;}
 });
+
+$('#main').addEventListener('scroll',()=>{
+  const m=$('#main');
+  if(m.scrollTop+m.clientHeight>=m.scrollHeight-450)appendMore();
+},{passive:true});
 
 $('#main').addEventListener('click',e=>{
   // Favorite star toggle (don't expand row)
@@ -1431,7 +1411,6 @@ $('#main').addEventListener('click',e=>{
 
   const t=e.target.closest('button,[data-ev-rm],[data-ib-rmprop],[data-ev-tog]');
   if(t){
-    if(t.dataset.pg){S.page=+t.dataset.pg;render(true);return;}
     if(t.id==='back-build'){S.tab='b';S.bSub=(S.equipTarget&&S.equipTarget.type==='prop')?'i':'c';S.equipTarget=null;render(true,true);return;}
 
     // Equip / Unequip Evility to selected Char Build

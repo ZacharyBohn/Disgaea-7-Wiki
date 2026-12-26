@@ -276,20 +276,36 @@ def fallback_cat(desc):
     return 15
 
 # Evilities -> d/e.json
-# Row: [name, cost, typeCode, source, desc, notes, fx, iconCat]
+# Row: [name, cost, typeCode, source, desc, notes, fx, iconCat, attainable(1|0)]
+EXCLUDE_EVILITIES = {
+    'invader', 'overlord training', 'archeologist', 'buxom bulwark',
+    'dlc evilities', "demon king's blow", 'eletric soul', 'power knucle',
+    'deliquent demon', 'emotional aura',
+    'carnage lv 3', 'carnage lv 4', 'carnage lv 5', 'carnage lv 6',
+    'carnage lv 7', 'carnage lv 8', 'carnage lv 9', 'carnage lv 10',
+    'carnage lv 11', 'carnage lv 12',
+}
 tmap = {'Generic': 0, 'Unique': 1, 'G-Unique': 2}
 ev_raw = json.load(open(f'{SRC}/evilities.json', encoding='utf-8'))
 ev_out = []
+seen_ev = set()
 for e in ev_raw:
     nm = e['name'].strip()
+    nl = nm.lower()
+    if nl in EXCLUDE_EVILITIES or nl in seen_ev:
+        continue
+    seen_ev.add(nl)
     cost = e['cost'] if isinstance(e['cost'], int) else (1 if e['type'] in ('Unique', 'G-Unique') else 0)
     tc = tmap.get(e['type'], 3)
     src = (e.get('source') or '').strip()
     desc = (e.get('description') or '').strip()
     notes = (e.get('notes') or '').strip()
+    sl = src.lower()
+    is_unatt = ('unattain' in sl) or ('enemy' in sl) or (tc == 3 and not src) or ('enemy exclusive' in notes.lower())
+    att = 0 if is_unatt else 1
     fx = extract_fx(nm, desc)
-    ic = ev_icon_map.get(nm.lower()) or fallback_cat(desc)
-    ev_out.append([nm, cost, tc, src, desc, notes, fx or 0, ic])
+    ic = ev_icon_map.get(nl) or fallback_cat(desc)
+    ev_out.append([nm, cost, tc, src, desc, notes, fx or 0, ic, att])
 
 # 2. Items -> d/i.json
 # dimCode: 0=Normal, 1=Carnage; grpCode: 0=Weapon, 1=Accessory, 2=Consumable, 3=Other/DLC
