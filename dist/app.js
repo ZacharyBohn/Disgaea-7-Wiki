@@ -112,6 +112,7 @@ name:'Male Warrior',
 unit:'Warrior',
 maxLv:false,
 maxClass:false,
+maxApt:false,
 maxSeal:false,
 maxJuice:false,
 equipIds:[null,null,null,null], // references itemBuilds by id
@@ -137,6 +138,7 @@ prSort:'leg', // leg | name
 showCombat:false,
 showApt:false,
 showRes:false,
+showCorr:false,
 selSlot:-1, // 0..3 selected equipped slot on Character Build
 equipTarget:null, // {type:'ev'|'prop'|'item', slot?:0..3}
 charBuilds:[makeDefaultCharBuild({id:'ch_default'})],
@@ -253,17 +255,47 @@ const u=getUnit(cb.unit);
 const base=u[3];
 const baseApts=u[4];
 const cbt=u[5]; // [mv, movType, jm, atkRange, throwRange, counter, critPct]
-let stPct=0,crAdd=0,aptAdd=0,mvAdd=0,jmAdd=0,ctrAdd=0,warpProp=false;
+const evMap=new Map((DB.e||[]).map(r=>[r[0].toLowerCase(),r[6]||{}]));
+const prMap=new Map((DB.p||[]).map(r=>[r[0].toLowerCase(),r[6]||{}]));
+let stPct=0,apPct=0,dpPct=0,dmPct=0,dtPct=0,crAdd=0,cdPct=0,extraHits=0;
+let aptAdd=0,mvAdd=0,jmAdd=0,ctrAdd=0,rngAdd=0,movType=cbt[1];
+let beltBoost=0,weaponBoost=0,glassesBoost=0;
+const perStatPct=[0,0,0,0,0,0,0,0];
+const saptAdd=[0,0,0,0,0,0,0,0];
+const eRes=u[7].slice();
+const wRes=u[6].slice();
 let uSlots=0,cSlots=0;
 for(const e of cb.ev){
 if(e.type===1||e.type===2)uSlots++;else cSlots+=e.cost;
 if(!e.on)continue;
-const fx=e.fx||{};
+const en=(e.name||'').toLowerCase();
+const fx=evMap.get(en)||e.fx||{};
 if(fx.st)stPct+=fx.st;
+if(fx.ss)for(const [k,v] of Object.entries(fx.ss))perStatPct[+k]+=v;
+if(fx.ap)apPct+=fx.ap;
+if(fx.dp)dpPct+=fx.dp;
+if(fx.dm)dmPct+=fx.dm;
+if(fx.dt)dtPct+=fx.dt;
 if(fx.cr)crAdd+=fx.cr;
+if(fx.cd)cdPct+=fx.cd;
+if(fx.eh)extraHits+=fx.eh;
+if(fx.mv)mvAdd+=fx.mv;
+if(fx.jm)jmAdd+=fx.jm;
+if(fx.mt&&fx.mt>movType)movType=fx.mt;
+if(fx.ctr)ctrAdd+=fx.ctr;
+if(fx.rng)rngAdd+=fx.rng;
+if(fx.apt)aptAdd+=fx.apt;
+if(fx.sapt)for(const [k,v] of Object.entries(fx.sapt))saptAdd[+k]+=v;
+if(fx.er)for(const [k,v] of Object.entries(fx.er))eRes[+k]+=v;
+if(fx.wr)for(const [k,v] of Object.entries(fx.wr))wRes[+k]+=v;
+if(fx.eq){
+if(fx.eq.belt)beltBoost+=fx.eq.belt;
+if(fx.eq.weapon)weaponBoost+=fx.eq.weapon;
+if(fx.eq.glasses)glassesBoost+=fx.eq.glasses;
+}
 }
 const eqItems=cb.equipIds.map(id=>id?S.itemBuilds.find(x=>x.id===id)||null:null);
-let epicCount=0;
+let epicCount=0,swingCount=0;
 for(const it of eqItems){
 if(!it)continue;
 if(it.maxRarity)epicCount++;
@@ -272,14 +304,28 @@ jmAdd+=(it.jm||0);
 crAdd+=(it.crt||0);
 for(const pn of (it.props||[])){
 const pl=pn.toLowerCase();
-if(pl==='drying indoors')aptAdd+=10;
-else if(pl==='aim for the middle')crAdd+=5;
-else if(pl==='clock up')warpProp=true;
-else if(pl==='rally')ctrAdd+=3;
+const pfx=prMap.get(pl)||{};
+if(pl==='swing about'){swingCount=Math.min(3,swingCount+1);}
+else if(pl==='clock up'){movType=2;}
+else if(pl==='rally'){ctrAdd+=3;}
+else{
+if(pfx.st)stPct+=pfx.st;
+if(pfx.ap)apPct+=pfx.ap;
+if(pfx.dp)dpPct+=pfx.dp;
+if(pfx.dm)dmPct+=pfx.dm;
+if(pfx.dt)dtPct+=pfx.dt;
+if(pfx.cr)crAdd+=pfx.cr;
+if(pfx.cd)cdPct+=pfx.cd;
+if(pfx.apt)aptAdd+=pfx.apt;
+if(pfx.mv)mvAdd+=pfx.mv;
+if(pfx.jm)jmAdd+=pfx.jm;
+if(pfx.ctr)ctrAdd+=pfx.ctr;
 }
 }
+}
+extraHits+=swingCount;
 const classApt=cb.maxClass?135:0;
-const apts=baseApts.map(a=>Math.min(CAP_APT,a+classApt+aptAdd));
+const apts=baseApts.map((a,i)=>cb.maxApt?CAP_APT:Math.min(CAP_APT,a+classApt+aptAdd+saptAdd[i]));
 const lvStats=base.map((b,i)=>{
 if(!cb.maxLv)return b;
 if(cb.maxClass)return i<2?Math.floor(CAP_LVUP*1.5):CAP_LVUP;
@@ -290,22 +336,15 @@ const juiceAdd=cb.maxJuice?CAP_JUICE:0;
 const sealAdd=cb.maxSeal?CAP_SEAL:0;
 const rarityMatch=Math.max(0,(epicCount-1)*5);
 const masteryBonus=cb.maxLv?200:0;
-let beltBoost=0,weaponBoost=0,glassesBoost=0;
-for(const e of cb.ev){
-if(!e.on)continue;
-const en=(e.name||'').toLowerCase();
-if(en==='superhero belt')beltBoost+=200;
-else if(en==='tyrant')weaponBoost+=50;
-else if(en==="phantom's mask")glassesBoost+=20;
-}
 const slotContrib=eqItems.map((it,sIdx)=>{
 if(!it)return [0,0,0,0,0,0,0,0];
 const ist=calcItemBuildStats(it).total;
 const mAdd=sIdx===0?masteryBonus:0;
 const catL=(it.cat||'').toLowerCase();
+const bnL=(it.baseName||'').toLowerCase();
 let eqEvMult=1;
-if(beltBoost&&catL.startsWith('belt'))eqEvMult+=beltBoost/100;
-if(glassesBoost&&catL.startsWith('glass'))eqEvMult+=glassesBoost/100;
+if(beltBoost&&(catL.includes('belt')||bnL.includes('belt')))eqEvMult+=beltBoost/100;
+if(glassesBoost&&(catL.includes('glass')||bnL.includes('glass')))eqEvMult+=glassesBoost/100;
 if(weaponBoost&&sIdx===0)eqEvMult+=weaponBoost/100;
 return ist.map((v,i)=>Math.floor(v*((apts[i]+mAdd+rarityMatch)/100)*eqEvMult));
 });
@@ -313,25 +352,37 @@ const eqTotal=[0,0,0,0,0,0,0,0];
 for(const sc of slotContrib){
 for(let i=0;i<8;i++)eqTotal[i]+=sc[i];
 }
-const statMult=Math.max(0.5,1+stPct/100);
 const finalStats=new Array(8).fill(0);
-const slotDelta=slotContrib.map(sc=>sc.map(v=>Math.floor(v*statMult)));
+const slotDelta=slotContrib.map(sc=>sc.map((v,i)=>Math.floor(v*Math.max(0.1,1+(stPct+perStatPct[i])/100))));
 for(let i=0;i<8;i++){
 const raw=lvStats[i]+juiceAdd+sealAdd+eqTotal[i];
+const mult=Math.max(0.1,1+(stPct+perStatPct[i])/100);
 const cap=i<2?CAP_HPSP:CAP_STAT;
-finalStats[i]=Math.min(cap,Math.floor(raw*statMult));
+finalStats[i]=Math.min(cap,Math.floor(raw*mult));
 }
-const movType=warpProp?2:cbt[1];
 const combat={
 mv:cbt[0]+mvAdd,
 movType:MOV_TYPES[movType]||'Normal',
 jm:cbt[2]+jmAdd,
-atkRange:cbt[3],
+atkRange:cbt[3]+rngAdd,
 throwRange:cbt[4],
 counter:cbt[5]+ctrAdd,
-crit:Math.min(100,cbt[6]+crAdd)
+crit:Math.min(100,Math.max(0,cbt[6]+crAdd))
 };
-return {u,finalStats,apts,combat,wRes:u[6],eRes:u[7],eqItems,slotDelta,uSlots,cSlots,stPct};
+const corr={
+stPct,
+apPct:Math.min(2000,apPct),
+dpPct,
+dmPct,
+dtPct,
+cdPct,
+critMult:1.5*(1+Math.min(200,cdPct)/100),
+extraHits,
+beltBoost,
+weaponBoost,
+glassesBoost
+};
+return {u,finalStats,apts,combat,wRes,eRes,eqItems,slotDelta,uSlots,cSlots,stPct,corr};
 }
 function hasActiveFilter(){
 if(S.tab==='e')return S.evFlt!=='all'||S.evSort!=='id';
@@ -747,6 +798,13 @@ main.innerHTML=`
 </div>
 </div>
 <div class="seg-item">
+<span class="seg-lbl">Apt</span>
+<div class="seg">
+<button class="seg-opt ${!cb.maxApt?'active':''}" data-cbset="maxApt" data-val="0">Base</button>
+<button class="seg-opt ${cb.maxApt?'active hi':''}" data-cbset="maxApt" data-val="1">500%</button>
+</div>
+</div>
+<div class="seg-item">
 <span class="seg-lbl">Seal</span>
 <div class="seg">
 <button class="seg-opt ${!cb.maxSeal?'active':''}" data-cbset="maxSeal" data-val="0">0</button>
@@ -776,10 +834,23 @@ ${d!==null?`<span class="st-d mono ${d>0?'':d<0?'neg':'zero'}">${d>0?'+'+fmt(d):
 }).join('')}
 </div>
 <div class="toggle-row">
+<button class="tog ${S.showCorr?'cyan':''}" data-viewtog="showCorr">${S.showCorr?'▾':'▸'} Corrections</button>
 <button class="tog ${S.showCombat?'cyan':''}" data-viewtog="showCombat">${S.showCombat?'▾':'▸'} Combat Info</button>
 <button class="tog ${S.showApt?'cyan':''}" data-viewtog="showApt">${S.showApt?'▾':'▸'} Aptitudes</button>
 <button class="tog ${S.showRes?'cyan':''}" data-viewtog="showRes">${S.showRes?'▾':'▸'} Resistances</button>
 </div>
+${S.showCorr?`<div class="sgrid c3">
+<div class="sbox"><span class="k">Stat Mult</span><span class="v mono ${st.corr.stPct>0?'t-grn':st.corr.stPct<0?'t-red':''}">${st.corr.stPct>=0?'+':''}${st.corr.stPct}%</span></div>
+<div class="sbox"><span class="k">Attack Power</span><span class="v mono ${st.corr.apPct>0?'t-gold':''}">+${st.corr.apPct}%</span></div>
+<div class="sbox"><span class="k">Defense Power</span><span class="v mono ${st.corr.dpPct>0?'t-grn':st.corr.dpPct<0?'t-red':''}">${st.corr.dpPct>=0?'+':''}${st.corr.dpPct}%</span></div>
+<div class="sbox"><span class="k">Damage Dealt</span><span class="v mono ${st.corr.dmPct>0?'t-red':''}">+${st.corr.dmPct}%</span></div>
+<div class="sbox"><span class="k">Damage Taken</span><span class="v mono ${st.corr.dtPct<0?'t-grn':st.corr.dtPct>0?'t-red':''}">${st.corr.dtPct>0?'+':''}${st.corr.dtPct}%</span></div>
+<div class="sbox"><span class="k">Crit Damage</span><span class="v mono ${st.corr.cdPct>0?'t-gold':''}">+${st.corr.cdPct}% (${st.corr.critMult.toFixed(2)}×)</span></div>
+<div class="sbox"><span class="k">Extra Hits</span><span class="v mono ${st.corr.extraHits>0?'t-cyan':''}">+${st.corr.extraHits}</span></div>
+${st.corr.beltBoost?`<div class="sbox"><span class="k">Belt Stats</span><span class="v mono t-grn">+${st.corr.beltBoost}%</span></div>`:''}
+${st.corr.weaponBoost?`<div class="sbox"><span class="k">Weapon Stats</span><span class="v mono t-grn">+${st.corr.weaponBoost}%</span></div>`:''}
+${st.corr.glassesBoost?`<div class="sbox"><span class="k">Glasses Stats</span><span class="v mono t-grn">+${st.corr.glassesBoost}%</span></div>`:''}
+</div>`:''}
 ${S.showCombat?`<div class="sgrid c3">
 <div class="sbox"><span class="k">Movement</span><span class="v mono">${st.combat.mv} (${st.combat.movType})</span></div>
 <div class="sbox"><span class="k">Jump</span><span class="v mono">${st.combat.jm}</span></div>
@@ -1386,6 +1457,10 @@ S.modal=null;saveState();renderModal();render(true);return;
 }
 });
 if('serviceWorker' in navigator){
+let swRefreshed=false;
+navigator.serviceWorker.addEventListener('controllerchange',()=>{
+if(!swRefreshed){swRefreshed=true;location.reload();}
+});
 navigator.serviceWorker.register('./sw.js').catch(()=>{});
 }
 render(true,true);

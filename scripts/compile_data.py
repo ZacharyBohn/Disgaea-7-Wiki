@@ -12,44 +12,166 @@ def parse_num(s):
     m = re.match(r'^-?\d+(?:\.\d+)?', s)
     return int(round(float(m.group(0)))) if m else 0
 
+STAT_MAP = {'hp': 0, 'sp': 1, 'atk': 2, 'def': 3, 'int': 4, 'res': 5, 'hit': 6, 'spd': 7}
+ERES_MAP = {'fire': 0, 'wind': 1, 'ice': 2, 'star': 3}
+WRES_MAP = {'fist': 0, 'sword': 1, 'spear': 2, 'bow': 3, 'gun': 4, 'axe': 5, 'staff': 6, 'monster': 7}
+
 def extract_fx(name, desc):
-    """Extract structured combat modifiers from evility/property description for Build Lab."""
+    """Extract structured stat, combat, resistance & correction modifiers from evility/property description."""
     d = (desc or '').lower()
     n = (name or '').lower()
     fx = {}
-    # Stat boosts (excluding attack power / damage / exp / mana / hl / crit)
-    m = re.search(r'(?:stats?|all stats?|parameters?|atk|int|hit|spd|def|res)\s*(?:by\s*\+?|\+|up\s*by\s*)(\d+)%', d)
-    if not m:
-        m = re.search(r'(?:increase|boost)\s+(?:own\s+)?(?:unit\'s\s+)?(?:all\s+)?(?:basic\s+)?stats?\s+by\s+(\d+)%', d)
-    if m and 'attack power' not in d and 'damage' not in d and 'critical' not in d and 'exp' not in d and 'mana' not in d and 'hl' not in d and 'evasion' not in d and 'accuracy' not in d:
-        fx['st'] = int(m.group(1))
-    # Attack Power %
-    m = re.search(r'attack power\s*(?:by\s*\+?|\+|increased by\s*)(\d+)%', d)
-    if not m:
-        m = re.search(r'increase\s+attack power\s+by\s+(\d+)%', d)
-    if m:
-        fx['ap'] = int(m.group(1))
-    # Damage Dealt %
-    m = re.search(r'(?:damage dealt|damage|special.*?damage|magic damage|normal attack damage)\s*(?:by\s*\+?|\+|increased by\s*)(\d+)%', d)
+
+    # Helper to ignore enemy-target debuffs
+    is_target_debuff = any(k in d for k in ("target unit's", "targets'", "target's", "for enemies", "enemy units'", "adjacent enemy"))
+
+    # 1. All-stat % (signed! avoid matching single stats, attack power, damage, crit, exp/mana/hl)
+    if not is_target_debuff:
+        m = re.search(r'(increase|boost|decrease|reduce)\s+(?:own\s+)?(?:unit\'s\s+)?(?:all\s+)?(?:basic\s+)?stats?\s+by\s+(-?\d+)%', d)
+        if not m:
+            m = re.search(r'(?:all\s+)?stats?\s+(?:up\s+by\s+|\+)(\d+)%', d)
+        if m:
+            if m.lastindex == 2:
+                val = int(m.group(2))
+                if m.group(1) in ('decrease', 'reduce') and val > 0:
+                    val = -val
+            else:
+                val = int(m.group(1))
+            if 'of defeated target' not in d and 'of own stats' not in d:
+                fx['st'] = val
+
+    # 2. Per-stat % (e.g. "Increase INT by 30%", "Increase HP by 5%, ATK by 5%, and DEF by 5%", "decrease Max HP by 30%")
+    if not is_target_debuff:
+        ss = {}
+        # Pattern A: "increase/boost/decrease/reduce [own] [max] STAT (and STAT2)? by X%"
+        for m in re.finditer(r'(increase|boost|decrease|reduce)\s+(?:own\s+)?(?:max\s+)?(hp|sp|atk|def|int|res|hit|spd)(?:\s*(?:and|,)\s*(?:max\s+)?(hp|sp|atk|def|int|res|hit|spd))?\s+by\s+(-?\d+)%', d):
+            # Skip "atk power" / "def power"
+            after_s1 = d[m.end(2):m.end(2)+7]
+            if 'power' in after_s1:
+                continue
+            val = int(m.group(4))
+            if m.group(1) in ('decrease', 'reduce') and val > 0:
+                val = -val
+            ss[str(STAT_MAP[m.group(2)])] = val
+            if m.group(3):
+                ss[str(STAT_MAP[m.group(3)])] = val
+        # Pattern B: ", ATK by 5%" / "and DEF by 5%" continuation clauses
+        for m in re.finditer(r'(?:,|and)\s+(?:max\s+)?(hp|sp|atk|def|int|res|hit|spd)\s+by\s+(-?\d+)%', d):
+            k = str(STAT_MAP[m.group(1)])
+            if k not in ss:
+                ss[k] = int(m.group(2))
+        if ss:
+            fx['ss'] = ss
+
+    # 3. Attack Power % (includes "attack power", "atk power", "attack and defense power")
+    if not is_target_debuff:
+        m = re.search(r'(?:attack|atk)\s+(?:and\s+defense\s+)?power\s*(?:by\s*\+?|\+|increased by\s*)(\d+)%', d)
+        if not m:
+            m = re.search(r'(?:increase|boost)s?\s+(?:own\s+)?(?:attack|atk)\s+(?:and\s+defense\s+)?power\s+by\s+(\d+)%', d)
+        if m:
+            fx['ap'] = int(m.group(1))
+
+    # 4. Defense Power %
+    if not is_target_debuff:
+        m = re.search(r'(increase|boost|decrease|reduce)s?\s+(?:own\s+)?(?:attack\s+and\s+)?defense\s+power\s+by\s+(-?\d+)%', d)
+        if not m:
+            m = re.search(r'defense\s+power\s*(?:by\s*)?([+-]\d+)%', d)
+        if m:
+            if m.lastindex == 2:
+                val = int(m.group(2))
+                if m.group(1) in ('decrease', 'reduce') and val > 0:
+                    val = -val
+            else:
+                val = int(m.group(1))
+            fx['dp'] = val
+
+    # 5. Damage Dealt %
+    m = re.search(r'(?:damage dealt|special.*?damage|magic damage|normal attack damage)\s*(?:by\s*\+?|\+|increased by\s*)(\d+)%', d)
     if not m:
         m = re.search(r'increase\s+(?:[a-z\s]{0,20})?damage(?:\s+dealt)?\s+by\s+(\d+)%', d)
-    if m and 'taken' not in d[:m.start()+15]:
+    if m and 'taken' not in d[max(0, m.start()-5):m.start()+25] and 'critical' not in d[max(0, m.start()-12):m.start()+25] and 'adjacent ally' not in d:
         fx['dm'] = int(m.group(1))
-    # Crit Rate %
+
+    # 6. Damage Taken % (negative = damage reduction, positive = take more damage)
+    if 'enemy damage taken' not in d:
+        m = re.search(r'(increase|decrease|reduce)\s+(?:[a-z\s]{0,25})?damage\s+taken\s+(?:[a-z\s]{0,30})?by\s+(\d+)%', d)
+        if m:
+            val = int(m.group(2))
+            fx['dt'] = -val if m.group(1) in ('decrease', 'reduce') else val
+
+    # 7. Crit Rate %
     m = re.search(r'crit(?:ical)?\s*(?:rate|chance)\s*(?:by\s*\+?|\+|to\s*)(\d+)%', d)
     if not m:
         m = re.search(r'increase\s+crit(?:ical)?\s*(?:rate|chance)\s+by\s+(\d+)%', d)
     if m:
         fx['cr'] = int(m.group(1))
-    # Crit Damage %
+
+    # 8. Crit Damage %
     m = re.search(r'crit(?:ical)?\s*damage\s*(?:by\s*\+?|\+)(\d+)%', d)
     if not m:
         m = re.search(r'increase\s+crit(?:ical)?\s*damage\s+by\s+(\d+)%', d)
     if m:
         fx['cd'] = int(m.group(1))
-    # Extra attacks / hits
+
+    # 9. Extra attacks / hits
     if 'attack twice' in d or 'normal attack hits by 1' in d or 'additional attack' in d or 'attacks twice' in d:
         fx['eh'] = 1
+
+    # 10. Combat Info: Move, Jump, Movement Type, Counters, Attack Range
+    if not is_target_debuff:
+        m = re.search(r'(?:increase|boost)\s+(?:own\s+)?(?:move|movement)\s+by\s+(\d+)', d)
+        if m:
+            fx['mv'] = int(m.group(1))
+        m = re.search(r'(?:increase|boost)\s+(?:[a-z0-9\s,]+?)?jump(?:\s+power)?\s+by\s+(\d+)', d)
+        if m:
+            fx['jm'] = int(m.group(1))
+        if 'movement type to warp' in d:
+            fx['mt'] = 2
+        elif 'movement type to flying' in d:
+            fx['mt'] = 1
+        m = re.search(r'(?:increase|boost)\s+(?:[a-z0-9\s,]+?)?counter-attacks?\s+by\s+(\d+)', d)
+        if m:
+            fx['ctr'] = int(m.group(1))
+        m = re.search(r'(?:attack\s+range|range)\s+(?:[a-z\s]{0,25})?(?:increased\s+)?by\s+(\d+)\s*panel', d)
+        if m and 'magic range' not in d and 'special' not in d:
+            fx['rng'] = int(m.group(1))
+
+    # 11. Aptitudes / Equipment Compatibility
+    m = re.search(r'increase\s+(hp|sp|atk|def|int|res|hit|spd)\s+equipment compatibility\s+by\s+(\d+)%', d)
+    if m:
+        fx['sapt'] = {str(STAT_MAP[m.group(1)]): int(m.group(2))}
+    elif 'increase all equipment compatibility by' in d:
+        m2 = re.search(r'equipment compatibility\s+by\s+(\d+)%', d)
+        if m2:
+            fx['apt'] = int(m2.group(1))
+
+    # 12. Elemental & Weapon Resistances
+    if not is_target_debuff:
+        er = {}
+        m_all = re.search(r'(increase|decrease|reduce)\s+all\s+elemental\s+resistances?\s+by\s+(-?\d+)%', d)
+        if m_all:
+            v = int(m_all.group(2))
+            if m_all.group(1) in ('decrease', 'reduce') and v > 0: v = -v
+            for i in range(4): er[str(i)] = v
+        for el, idx in ERES_MAP.items():
+            m = re.search(rf'(increase|decrease|reduce)?\s*{el}\s+resistance\s+(?:[a-z\s]{{0,25}})?by\s+(-?\d+)%', d)
+            if m:
+                v = int(m.group(2))
+                if m.group(1) in ('decrease', 'reduce') and v > 0: v = -v
+                er[str(idx)] = v
+        if er:
+            fx['er'] = er
+
+        wr = {}
+        for wp, idx in WRES_MAP.items():
+            m = re.search(rf'(increase|decrease|reduce)?\s*{wp}\s+resistance\s+(?:[a-z\s]{{0,25}})?by\s+(-?\d+)%', d)
+            if m:
+                v = int(m.group(2))
+                if m.group(1) in ('decrease', 'reduce') and v > 0: v = -v
+                wr[str(idx)] = v
+        if wr:
+            fx['wr'] = wr
+
     return _apply_overrides(n, fx)
 
 # Verified endgame combat overrides (build-time asserted against evilities.json / item_properties.json)
@@ -60,9 +182,12 @@ VERIFIED_OVERRIDES = {
     'fetters': {'st': 50},
     'mana scarcity': {'ap': 50},
     'vital strike': {'cd': 50},
-    'to the death': {'dm': 50},
+    'to the death': {'dm': 50, 'dt': 30},
     'sadistic': {'dm': 50},
     'two-part plan': {'eh': 1},
+    'superhero belt': {'eq': {'belt': 200}},
+    'tyrant': {'eq': {'weapon': 50}},
+    "phantom's mask": {'eq': {'glasses': 20}},
     'swing about': {'eh': 1},
     'watermelon splitter': {'dm': 20},
     'assassinate': {'dm': 20},
