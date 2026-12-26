@@ -280,8 +280,8 @@ const cbt=u[5]; // [mv, movType, jm, atkRange, throwRange, counter, critPct]
 const evMap=new Map((DB.e||[]).map(r=>[r[0].toLowerCase(),r[6]||{}]));
 const prMap=new Map((DB.p||[]).map(r=>[r[0].toLowerCase(),r[6]||{}]));
 let stPct=0,apPct=0,dpPct=0,dmPct=0,dtPct=0,crAdd=0,cdPct=0,extraHits=0;
-let aptAdd=0,mvAdd=0,jmAdd=0,ctrAdd=0,rngAdd=0,thrAdd=0,movType=cbt[1];
-let beltBoost=0,weaponBoost=0,glassesBoost=0;
+let aptAdd=0,mvAdd=0,jmAdd=0,ctrAdd=0,rngAdd=0,thrAdd=0,movType=cbt[1],balanceRes=false;
+let beltBoost=0,weaponBoost=0,weaponNoArmorBoost=0,glassesBoost=0;
 const perStatPct=[0,0,0,0,0,0,0,0];
 const saptAdd=[0,0,0,0,0,0,0,0];
 const eRes=u[7].slice();
@@ -307,6 +307,7 @@ if(fx.jm)jmAdd+=fx.jm;
 if(fx.mt&&fx.mt>movType)movType=fx.mt;
 if(fx.ctr)ctrAdd+=fx.ctr;
 if(fx.rng)rngAdd+=fx.rng;
+if(fx.thr)thrAdd+=fx.thr;
 if(fx.apt)aptAdd+=fx.apt;
 if(fx.sapt)for(const [k,v] of Object.entries(fx.sapt))saptAdd[+k]+=v;
 if(fx.er)for(const [k,v] of Object.entries(fx.er))eRes[+k]+=v;
@@ -314,6 +315,7 @@ if(fx.wr)for(const [k,v] of Object.entries(fx.wr))wRes[+k]+=v;
 if(fx.eq){
 if(fx.eq.belt)beltBoost+=fx.eq.belt;
 if(fx.eq.weapon)weaponBoost+=fx.eq.weapon;
+if(fx.eq.weaponNoArmor)weaponNoArmorBoost+=fx.eq.weaponNoArmor;
 if(fx.eq.glasses)glassesBoost+=fx.eq.glasses;
 }
 }
@@ -350,12 +352,17 @@ if(pfx.mv)mvAdd+=pfx.mv;
 if(pfx.jm)jmAdd+=pfx.jm;
 if(pfx.ctr)ctrAdd+=pfx.ctr;
 if(pfx.rng)rngAdd+=pfx.rng;
+if(pfx.thr)thrAdd+=pfx.thr;
+if(pfx.bal)balanceRes=true;
 if(pfx.er)for(const [k,v] of Object.entries(pfx.er))eRes[+k]+=v;
 if(pfx.wr)for(const [k,v] of Object.entries(pfx.wr))wRes[+k]+=v;
 }
 }
 }
+if(balanceRes){eRes.fill(0);wRes.fill(0);}
 extraHits+=swingCount;
+const hasArmor=eqItems.slice(1).some(it=>it&&!(it.cat||'').toLowerCase().includes('weapon'));
+const effWeaponBoost=weaponBoost+(hasArmor?0:weaponNoArmorBoost);
 const classApt=cb.maxClass?135:0;
 const apts=baseApts.map((a,i)=>cb.maxApt?CAP_APT:Math.min(CAP_APT,a+classApt+aptAdd+saptAdd[i]));
 const lvStats=base.map((b,i)=>{
@@ -375,7 +382,7 @@ const bnL=(it.baseName||'').toLowerCase();
 let eqEvMult=1;
 if(beltBoost&&(catL.includes('belt')||bnL.includes('belt')))eqEvMult+=beltBoost/100;
 if(glassesBoost&&(catL.includes('glass')||bnL.includes('glass')))eqEvMult+=glassesBoost/100;
-if(weaponBoost&&sIdx===0)eqEvMult+=weaponBoost/100;
+if(effWeaponBoost&&sIdx===0)eqEvMult+=effWeaponBoost/100;
 return ist.map((v,i)=>Math.floor(v*((apts[i]+mAdd+rarityMatch)/100)*eqEvMult));
 });
 const eqTotal=[0,0,0,0,0,0,0,0];
@@ -411,7 +418,7 @@ cdPct,
 critMult:1.5*(1+Math.min(200,cdPct)/100),
 extraHits,
 beltBoost,
-weaponBoost,
+weaponBoost:effWeaponBoost,
 glassesBoost
 };
 return {u,finalStats,apts,combat,wRes,eRes,eqItems,slotDelta,uSlots,cSlots,stPct,corr};

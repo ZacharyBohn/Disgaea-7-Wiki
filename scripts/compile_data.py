@@ -22,12 +22,17 @@ def extract_fx(name, desc):
     n = (name or '').lower()
     fx = {}
 
-    # Helper to ignore enemy-target debuffs
-    is_target_debuff = any(k in d for k in ("target unit's", "targets'", "target's", "for enemies", "enemy units'", "adjacent enemy"))
+    # Ignore enemy-target debuffs & adjacent-ally-only buffs (keep "per adjacent enemy", "allies on map", and "you or adjacent allies")
+    is_target_debuff = any(k in d for k in (
+        "target unit's", "targets'", "target's", "for enemies", "enemy units'",
+        "enemies within", "of enemies", "adjacent male enemies", "adjacent female enemies",
+        "enemy damage taken"
+    ))
+    is_adj_ally_only = ('adjacent ally' in d or 'adjacent allies' in d) and 'you or adjacent' not in d and 'per adjacent ally' not in d
 
-    # 1. All-stat % (signed! avoid matching single stats, attack power, damage, crit, exp/mana/hl)
-    if not is_target_debuff:
-        m = re.search(r'(increase|boost|decrease|reduce)\s+(?:own\s+)?(?:unit\'s\s+)?(?:all\s+)?(?:basic\s+)?stats?\s+by\s+(-?\d+)%', d)
+    # 1. All-stat % (signed! supports "increase/increases/boost/boosts/decrease/reduce", incl. "allies on map" and Wild Cry)
+    if not is_target_debuff and not is_adj_ally_only:
+        m = re.search(r'(increase|boost|decrease|reduce)s?\s+(?:own\s+)?(?:unit\'s\s+)?(?:all\s+)?(?:basic\s+)?stats?(?:\s+of\s+(?:all\s+)?(?:ally\s+[a-z\s]{0,18})?allies\s+on\s+(?:the\s+)?map)?\s+by\s+(-?\d+)%', d)
         if not m:
             m = re.search(r'(?:all\s+)?stats?\s+(?:up\s+by\s+|\+)(\d+)%', d)
         if m:
@@ -40,14 +45,12 @@ def extract_fx(name, desc):
             if 'of defeated target' not in d and 'of own stats' not in d:
                 fx['st'] = val
 
-    # 2. Per-stat % (e.g. "Increase INT by 30%", "Increase HP by 5%, ATK by 5%, and DEF by 5%", "decrease Max HP by 30%")
-    if not is_target_debuff:
+    # 2. Per-stat % (supports "max" & "maximum", e.g. HP Up, SP Up, Keen Mind, Vanguard, Yomawari, Star Shield)
+    if not is_target_debuff and not is_adj_ally_only:
         ss = {}
-        # Pattern A: "increase/boost/decrease/reduce [own] [max] STAT (and STAT2)? by X%"
-        for m in re.finditer(r'(increase|boost|decrease|reduce)\s+(?:own\s+)?(?:max\s+)?(hp|sp|atk|def|int|res|hit|spd)(?:\s*(?:and|,)\s*(?:max\s+)?(hp|sp|atk|def|int|res|hit|spd))?\s+by\s+(-?\d+)%', d):
-            # Skip "atk power" / "def power"
+        for m in re.finditer(r'(increase|boost|decrease|reduce)s?\s+(?:own\s+)?(?:max(?:imum)?\s+)?(hp|sp|atk|def|int|res|hit|spd)(?:\s*(?:and|,)\s*(?:max(?:imum)?\s+)?(hp|sp|atk|def|int|res|hit|spd))?\s+by\s+(-?\d+)%', d):
             after_s1 = d[m.end(2):m.end(2)+7]
-            if 'power' in after_s1:
+            if 'power' in after_s1 or 'growth' in after_s1:
                 continue
             val = int(m.group(4))
             if m.group(1) in ('decrease', 'reduce') and val > 0:
@@ -55,24 +58,23 @@ def extract_fx(name, desc):
             ss[str(STAT_MAP[m.group(2)])] = val
             if m.group(3):
                 ss[str(STAT_MAP[m.group(3)])] = val
-        # Pattern B: ", ATK by 5%" / "and DEF by 5%" continuation clauses
-        for m in re.finditer(r'(?:,|and)\s+(?:max\s+)?(hp|sp|atk|def|int|res|hit|spd)\s+by\s+(-?\d+)%', d):
+        for m in re.finditer(r'(?:,|and)\s+(?:max(?:imum)?\s+)?(hp|sp|atk|def|int|res|hit|spd)\s+by\s+(-?\d+)%', d):
             k = str(STAT_MAP[m.group(1)])
             if k not in ss:
                 ss[k] = int(m.group(2))
         if ss:
             fx['ss'] = ss
 
-    # 3. Attack Power % (includes "attack power", "atk power", "attack and defense power")
-    if not is_target_debuff:
-        m = re.search(r'(?:attack|atk)\s+(?:and\s+defense\s+)?power\s*(?:by\s*\+?|\+|increased by\s*)(\d+)%', d)
+    # 3. Attack Power % (includes "attack power", "atk power", "attack and defense power", "attack power against/of ... by X%")
+    if not is_target_debuff and not is_adj_ally_only:
+        m = re.search(r'(?:attack|atk)\s+(?:and\s+defense\s+)?power\s+(?:[a-z\s]{0,35})?(?:by\s*\+?|\+|increased by\s*)(\d+)%', d)
         if not m:
-            m = re.search(r'(?:increase|boost)s?\s+(?:own\s+)?(?:attack|atk)\s+(?:and\s+defense\s+)?power\s+by\s+(\d+)%', d)
+            m = re.search(r'(?:increase|boost)s?\s+(?:own\s+)?(?:attack|atk)\s+(?:and\s+defense\s+)?power\s+(?:[a-z\s]{0,35})?by\s+(\d+)%', d)
         if m:
             fx['ap'] = int(m.group(1))
 
     # 4. Defense Power %
-    if not is_target_debuff:
+    if not is_target_debuff and not is_adj_ally_only:
         m = re.search(r'(increase|boost|decrease|reduce)s?\s+(?:own\s+)?(?:attack\s+and\s+)?defense\s+power\s+by\s+(-?\d+)%', d)
         if not m:
             m = re.search(r'defense\s+power\s*(?:by\s*)?([+-]\d+)%', d)
@@ -85,58 +87,74 @@ def extract_fx(name, desc):
                 val = int(m.group(1))
             fx['dp'] = val
 
-    # 5. Damage Dealt %
-    m = re.search(r'(?:damage dealt|special.*?damage|magic damage|normal attack damage)\s*(?:by\s*\+?|\+|increased by\s*)(\d+)%', d)
-    if not m:
-        m = re.search(r'increase\s+(?:[a-z\s]{0,20})?damage(?:\s+dealt)?\s+by\s+(\d+)%', d)
-    if m and 'taken' not in d[max(0, m.start()-5):m.start()+25] and 'critical' not in d[max(0, m.start()-12):m.start()+25] and 'adjacent ally' not in d:
-        fx['dm'] = int(m.group(1))
+    # 5. Damage Dealt % (handles "damage dealt by [X] by Y%" and "increase [X] damage dealt by Y%")
+    if not is_adj_ally_only:
+        m = re.search(r'(?:damage dealt|special.*?damage|magic damage|normal attack damage)\s*(?:by\s+[a-z\s\']{2,40}?\s+)?(?:by\s*\+?|\+|increased by\s*)(\d+)%', d)
+        if not m:
+            m = re.search(r'(?:increase|boost)s?\s+(?:[a-z\s]{0,25})?damage(?:\s+dealt)?\s+(?:by\s+[a-z\s\']{2,40}?\s+)?by\s+(\d+)%', d)
+        if m and 'taken' not in d[max(0, m.start()-5):m.start()+25] and 'critical' not in d[max(0, m.start()-12):m.start()+35]:
+            fx['dm'] = int(m.group(1))
 
     # 6. Damage Taken % (negative = damage reduction, positive = take more damage)
-    if 'enemy damage taken' not in d:
-        m = re.search(r'(increase|decrease|reduce)\s+(?:[a-z\s]{0,25})?damage\s+taken\s+(?:[a-z\s]{0,30})?by\s+(\d+)%', d)
+    if not is_target_debuff and not is_adj_ally_only:
+        m = re.search(r'(increase|decrease|reduce)s?\s+(?:[a-z\s-]{0,30})?damage\s+taken\s+(?:[a-z0-9%\s]{0,45})?by\s+(\d+)%', d)
         if m:
             val = int(m.group(2))
             fx['dt'] = -val if m.group(1) in ('decrease', 'reduce') else val
 
     # 7. Crit Rate %
-    m = re.search(r'crit(?:ical)?\s*(?:rate|chance)\s*(?:by\s*\+?|\+|to\s*)(\d+)%', d)
-    if not m:
-        m = re.search(r'increase\s+crit(?:ical)?\s*(?:rate|chance)\s+by\s+(\d+)%', d)
-    if m:
-        fx['cr'] = int(m.group(1))
+    if not is_adj_ally_only:
+        m = re.search(r'crit(?:ical)?\s*(?:rate|chance)\s*(?:by\s*\+?|\+|to\s*)(\d+)%', d)
+        if not m:
+            m = re.search(r'(?:increase|boost)s?\s+crit(?:ical)?\s*(?:rate|chance)\s+by\s+(\d+)%', d)
+        if m:
+            fx['cr'] = int(m.group(1))
 
-    # 8. Crit Damage %
-    m = re.search(r'crit(?:ical)?\s*damage\s*(?:by\s*\+?|\+)(\d+)%', d)
-    if not m:
-        m = re.search(r'increase\s+crit(?:ical)?\s*damage\s+by\s+(\d+)%', d)
-    if m:
-        fx['cd'] = int(m.group(1))
+    # 8. Crit Damage % (also handles "damage bonus from critical hits by X%")
+    if not is_adj_ally_only:
+        m = re.search(r'crit(?:ical)?\s*damage\s*(?:by\s*\+?|\+)(\d+)%', d)
+        if not m:
+            m = re.search(r'(?:increase|boost)s?\s+crit(?:ical)?\s*damage\s+by\s+(\d+)%', d)
+        if not m:
+            m = re.search(r'damage\s+bonus\s+from\s+critical\s+hits\s+by\s+(\d+)%', d)
+        if m:
+            fx['cd'] = int(m.group(1))
 
-    # 9. Extra attacks / hits
+    # 9. Promote stacking "(Max X%)" evilities to their Max value (matches Taste of Victory / Infinite Reincarnation)
+    m_max = re.search(r'\(max\s+(\d+)%\)', d)
+    if m_max:
+        mx = int(m_max.group(1))
+        for k in ('st', 'ap', 'dp', 'dm', 'dt', 'cr', 'cd'):
+            if k in fx and abs(fx[k]) < mx:
+                fx[k] = -mx if fx[k] < 0 else mx
+
+    # 10. Extra attacks / hits
     if 'attack twice' in d or 'normal attack hits by 1' in d or 'additional attack' in d or 'attacks twice' in d:
         fx['eh'] = 1
 
-    # 10. Combat Info: Move, Jump, Movement Type, Counters, Attack Range
-    if not is_target_debuff:
-        m = re.search(r'(?:increase|boost)\s+(?:own\s+)?(?:move|movement)\s+by\s+(\d+)', d)
+    # 11. Combat Info: Move, Jump, Movement Type, Counters, Attack Range, Throw Range
+    if not is_target_debuff and not is_adj_ally_only:
+        m = re.search(r'(?:increase|boost)s?\s+(?:own\s+)?(?:move|movement)(?:\s+of\s+allies\s+on\s+map)?\s+by\s+(\d+)', d)
         if m:
             fx['mv'] = int(m.group(1))
-        m = re.search(r'(?:increase|boost)\s+(?:[a-z0-9\s,]+?)?jump(?:\s+power)?\s+by\s+(\d+)', d)
+        m = re.search(r'(?:increase|boost)s?\s+(?:[a-z0-9\s,]+?)?jump(?:\s+power)?\s+by\s+(\d+)', d)
         if m:
             fx['jm'] = int(m.group(1))
         if 'movement type to warp' in d:
             fx['mt'] = 2
         elif 'movement type to flying' in d:
             fx['mt'] = 1
-        m = re.search(r'(?:increase|boost)\s+(?:[a-z0-9\s,]+?)?counter-attacks?\s+by\s+(\d+)', d)
+        m = re.search(r'(?:increase|boost)s?\s+(?:[a-z0-9\s,]+?)?counter-attacks?\s+by\s+(\d+)', d)
         if m:
             fx['ctr'] = int(m.group(1))
-        m = re.search(r'(?:attack\s+range|range)\s+(?:[a-z\s]{0,25})?(?:increased\s+)?by\s+(\d+)\s*panel', d)
-        if m and 'magic range' not in d and 'special' not in d:
+        m = re.search(r'(?:attack\s+range|range)\s+(?:[a-z\s]{0,25})?(?:increased\s+)?by\s+(\d+)(?:\s*panel)?', d)
+        if m and 'magic range' not in d and 'special' not in d and 'throwing' not in d:
             fx['rng'] = int(m.group(1))
+        m = re.search(r'(?:throwing\s+range|throw)\s+by\s+(\d+)', d)
+        if m:
+            fx['thr'] = int(m.group(1))
 
-    # 11. Aptitudes / Equipment Compatibility
+    # 12. Aptitudes / Equipment Compatibility
     m = re.search(r'increase\s+(hp|sp|atk|def|int|res|hit|spd)\s+equipment compatibility\s+by\s+(\d+)%', d)
     if m:
         fx['sapt'] = {str(STAT_MAP[m.group(1)]): int(m.group(2))}
@@ -145,10 +163,12 @@ def extract_fx(name, desc):
         if m2:
             fx['apt'] = int(m2.group(1))
 
-    # 12. Elemental & Weapon Resistances (handles "weapon resistance", "element resistance", "water" = Ice, and "Rainbow")
-    if not is_target_debuff:
+    # 13. Elemental & Weapon Resistances (handles "weapon resistance", "element resistance", "water" = Ice, "Rainbow", and "Balance")
+    if 'set all elemental and weapon resistances to 0%' in d:
+        fx['bal'] = 1
+    elif not is_target_debuff and not is_adj_ally_only:
         er = {}
-        m_all = re.search(r'(increase|decrease|reduce)\s+all\s+elemental\s+resistances?\s+by\s+(-?\d+)%', d)
+        m_all = re.search(r'(increase|decrease|reduce)s?\s+all\s+elemental\s+resistances?\s+by\s+(-?\d+)%', d)
         if m_all:
             v = int(m_all.group(2))
             if m_all.group(1) in ('decrease', 'reduce') and v > 0: v = -v
@@ -191,6 +211,8 @@ VERIFIED_OVERRIDES = {
     'two-part plan': {'eh': 1},
     'superhero belt': {'eq': {'belt': 200}},
     'tyrant': {'eq': {'weapon': 50}},
+    'weapon mania': {'eq': {'weapon': 30}},
+    'peerless': {'eq': {'weaponNoArmor': 200}},
     "phantom's mask": {'eq': {'glasses': 20}},
     'swing about': {'eh': 1},
     'watermelon splitter': {'dm': 20},
@@ -375,7 +397,29 @@ for row in ws_p.iter_rows(min_row=2):
 wb_p.close()
 
 # Tier codes: 0=Common, 2=Gold/Rare, 3=Unique/Innate
-pr_raw = json.load(open(f'{SRC}/item_properties.json', encoding='utf-8'))
+# Load exact non-duplicate rows from niantic_csv/item_properties.csv first (preserves base / + / ++ tiers!),
+# then append any extra unique properties from item_properties.json not in the CSV.
+pr_raw = []
+seen_pr = set()
+with open('/home/antigravity/disgaea7_data/raw/niantic_csv/item_properties.csv', encoding='utf-8') as f:
+    for r in list(csv.reader(f))[1:]:
+        if not r or not r[0].strip(): continue
+        nm = r[0].strip()
+        if nm.lower() in seen_pr: continue
+        seen_pr.add(nm.lower())
+        pr_raw.append({
+            'name': nm,
+            'description': r[1].strip() if len(r) > 1 else '',
+            'item_pool': r[2].strip() if len(r) > 2 else '',
+            'innate_items': r[3].strip() if len(r) > 3 else '',
+            'notes': ''
+        })
+for p in json.load(open(f'{SRC}/item_properties.json', encoding='utf-8')):
+    nm = p['name'].strip()
+    if nm.lower() not in seen_pr:
+        seen_pr.add(nm.lower())
+        pr_raw.append(p)
+
 pr_out = []
 for p in pr_raw:
     nm = p['name'].strip()
