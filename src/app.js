@@ -29,7 +29,8 @@ const CAP_SEAL_HPSP=9000000000;
 const CAP_APT=500;
 const CAP_STAT=999999999;
 const CAP_HPSP=99999999999;
-const CAP_ITEM_STAT=99999999;
+const CAP_ITEM_STAT=9999999;
+const CAP_ITEM_HPSP=999999999;
 
 // 16 HD Disgaea 7 Evility Category Icons (icons.webp 4x4)
 const EV_CATS=[
@@ -298,7 +299,8 @@ function calcItemBuildStats(it){
     }
     const act=Math.floor(b*rarityMult*lvKbMult);
     active[i]=act;
-    total[i]=Math.min(CAP_ITEM_STAT,act+(it.inherited[i]||0)+innFlat[i]);
+    const icap=i<2?CAP_ITEM_HPSP:CAP_ITEM_STAT;
+    total[i]=Math.min(icap,act+(it.inherited[i]||0)+innFlat[i]);
   }
   // Exact D7 Utility Enhancements (persists through reincarnations): +1 MV, +5 JM, +1 Range, +1 Counter, +3% Crit
   const mv=(it.mv||0)+(it.maxEnh?1:0);
@@ -383,6 +385,7 @@ function calcCharBuildStats(cb){
       else if(pl==='rally'){ctrAdd+=3;}
       else{
         if(pfx.st)stPct+=pfx.st;
+        if(pfx.ss)for(const [k,v] of Object.entries(pfx.ss))perStatPct[+k]+=v;
         if(pfx.ap)apPct+=pfx.ap;
         if(pfx.dp)dpPct+=pfx.dp;
         if(pfx.dm)dmPct+=pfx.dm;
@@ -390,9 +393,13 @@ function calcCharBuildStats(cb){
         if(pfx.cr)crAdd+=pfx.cr;
         if(pfx.cd)cdPct+=pfx.cd;
         if(pfx.apt)aptAdd+=pfx.apt;
+        if(pfx.sapt)for(const [k,v] of Object.entries(pfx.sapt))saptAdd[+k]+=v;
         if(pfx.mv)mvAdd+=pfx.mv;
         if(pfx.jm)jmAdd+=pfx.jm;
         if(pfx.ctr)ctrAdd+=pfx.ctr;
+        if(pfx.rng)rngAdd+=pfx.rng;
+        if(pfx.er)for(const [k,v] of Object.entries(pfx.er))eRes[+k]+=v;
+        if(pfx.wr)for(const [k,v] of Object.entries(pfx.wr))wRes[+k]+=v;
       }
     }
   }
@@ -1255,8 +1262,8 @@ function renderModal(){
 
   if(m.type==='reinc'){
     const ib=getItemBuild();
-    const cur=calcItemBuildStats(ib).total;
-    const inhPrev=cur.map(v=>Math.floor(v*0.9));
+    const cur=calcItemBuildStats(ib);
+    const inhPrev=STATS.map((_,i)=>Math.min(i<2?CAP_ITEM_HPSP:CAP_ITEM_STAT,Math.ceil(Math.min(i<2?CAP_ITEM_HPSP:CAP_ITEM_STAT,cur.active[i]+(ib.inherited[i]||0))*0.9)));
     if(m.step==='pick'){
       const q=(m.q||'').trim().toLowerCase();
       const items=(DB.i||[]).map((r,idx)=>({r,id:idx})).filter(({r})=>{
@@ -1637,8 +1644,8 @@ $('#modal-root').addEventListener('click',e=>{
   }
   if(t.id==='m-reinc-same'){
     const ib=getItemBuild();
-    const cur=calcItemBuildStats(ib).total;
-    ib.inherited=cur.map(v=>Math.min(CAP_ITEM_STAT,Math.floor(v*0.9)));
+    const cur=calcItemBuildStats(ib);
+    ib.inherited=STATS.map((_,i)=>Math.min(i<2?CAP_ITEM_HPSP:CAP_ITEM_STAT,Math.ceil(Math.min(i<2?CAP_ITEM_HPSP:CAP_ITEM_STAT,cur.active[i]+(ib.inherited[i]||0))*0.9)));
     ib.reinc=(ib.reinc||0)+1;
     S.modal=null;saveState();renderModal();render();toast(`Reincarnated #${ib.reinc} (90% carried over)`);return;
   }
@@ -1659,10 +1666,10 @@ $('#modal-root').addEventListener('click',e=>{
   }
   if(t.id==='m-reinc-confirm-diff'){
     const ib=getItemBuild();
-    const cur=calcItemBuildStats(ib).total;
+    const cur=calcItemBuildStats(ib);
     const target=DB.i[S.modal.targetIdx];
     const st=target[5]||[];
-    ib.inherited=cur.map(v=>Math.min(CAP_ITEM_STAT,Math.floor(v*0.9)));
+    ib.inherited=STATS.map((_,i)=>Math.min(i<2?CAP_ITEM_HPSP:CAP_ITEM_STAT,Math.ceil(Math.min(i<2?CAP_ITEM_HPSP:CAP_ITEM_STAT,cur.active[i]+(ib.inherited[i]||0))*0.9)));
     ib.baseName=target[3];
     ib.dim=target[0];ib.rank=target[4]||0;ib.cat=DB.cats[target[2]]||'Item';
     ib.base=STATS.map((_,i)=>st[i]||0);

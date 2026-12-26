@@ -145,7 +145,7 @@ def extract_fx(name, desc):
         if m2:
             fx['apt'] = int(m2.group(1))
 
-    # 12. Elemental & Weapon Resistances
+    # 12. Elemental & Weapon Resistances (handles "weapon resistance", "element resistance", "water" = Ice, and "Rainbow")
     if not is_target_debuff:
         er = {}
         m_all = re.search(r'(increase|decrease|reduce)\s+all\s+elemental\s+resistances?\s+by\s+(-?\d+)%', d)
@@ -153,8 +153,12 @@ def extract_fx(name, desc):
             v = int(m_all.group(2))
             if m_all.group(1) in ('decrease', 'reduce') and v > 0: v = -v
             for i in range(4): er[str(i)] = v
-        for el, idx in ERES_MAP.items():
-            m = re.search(rf'(increase|decrease|reduce)?\s*{el}\s+resistance\s+(?:[a-z\s]{{0,25}})?by\s+(-?\d+)%', d)
+        m_fww = re.search(r'increase\s+fire,\s*wind,\s*(?:water|ice)\s+(?:element\s+)?resistance\s+by\s+(\d+)%', d)
+        if m_fww:
+            v = int(m_fww.group(1))
+            er['0'] = er['1'] = er['2'] = v
+        for el, idx in {**ERES_MAP, 'water': 2}.items():
+            m = re.search(rf'(increase|decrease|reduce)?\s*{el}\s+(?:element\s+)?resistance\s+(?:[a-z\s]{{0,25}})?by\s+(-?\d+)%', d)
             if m:
                 v = int(m.group(2))
                 if m.group(1) in ('decrease', 'reduce') and v > 0: v = -v
@@ -164,7 +168,7 @@ def extract_fx(name, desc):
 
         wr = {}
         for wp, idx in WRES_MAP.items():
-            m = re.search(rf'(increase|decrease|reduce)?\s*{wp}\s+resistance\s+(?:[a-z\s]{{0,25}})?by\s+(-?\d+)%', d)
+            m = re.search(rf'(increase|decrease|reduce)?\s*{wp}\s+(?:weapon\s+)?resistance\s+(?:[a-z\s]{{0,25}})?by\s+(-?\d+)%', d)
             if m:
                 v = int(m.group(2))
                 if m.group(1) in ('decrease', 'reduce') and v > 0: v = -v
