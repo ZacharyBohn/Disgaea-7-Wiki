@@ -28,9 +28,9 @@ const CAP_STAT=999999999;
 const CAP_HPSP=99999999999;
 const CAP_ITEM_STAT=99999999;
 const EV_CATS=[
-[0,'All'],[1,'Attack'],[2,'Defense'],[3,'Stats'],
-[4,'Evasion'],[5,'Critical'],[6,'HP'],[7,'SP'],
-[8,'Accuracy'],[9,'Recovery'],[10,'Support'],[11,'Movement'],
+[0,'All'],[1,'Attack'],[2,'Defense'],[3,'Hit'],
+[4,'Evasion'],[5,'Stats'],[6,'HP'],[7,'SP'],
+[8,'Critical'],[9,'Recovery'],[10,'Support'],[11,'Movement'],
 [12,'Ailment'],[13,'Items'],[14,'Loot/EXP'],[15,'Special']
 ];
 function evIcon(catId,cls=''){
