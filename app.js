@@ -138,8 +138,9 @@ favs:[], // array of evility names
 itFlt:'all', // all | carnage | normal | g0 | g1 | g2
 itSort:'rank', // rank | hp | sp | atk | def | int | res | hit | spd | mv | jm | crt | name
 itCat:-1,
-prFlt:'all', // all | 2 | 3 | 0
+prFlt:'all', // all | fav | 2 | 3 | 0
 prSort:'leg', // leg | name
+prFavs:[], // array of property names
 showCombat:false,
 showApt:false,
 showRes:false,
@@ -156,6 +157,7 @@ try{
 const sv=JSON.parse(localStorage.getItem('d7w_v3')||'null');
 if(sv){
 if(Array.isArray(sv.favs))S.favs=sv.favs;
+if(Array.isArray(sv.prFavs))S.prFavs=sv.prFavs;
 if(Array.isArray(sv.charBuilds)&&sv.charBuilds.length)S.charBuilds=sv.charBuilds;
 if(sv.selCharId&&S.charBuilds.some(c=>c.id===sv.selCharId))S.selCharId=sv.selCharId;
 else S.selCharId=S.charBuilds[0].id;
@@ -168,6 +170,7 @@ function saveState(){
 try{
 localStorage.setItem('d7w_v3',JSON.stringify({
 favs:S.favs,
+prFavs:S.prFavs,
 charBuilds:S.charBuilds,
 selCharId:S.selCharId,
 itemBuilds:S.itemBuilds,
@@ -464,7 +467,7 @@ body=`
 <div class="fp-sec">
 <div class="fp-lbl">Filter Properties</div>
 <div class="fp-chips">
-${[['all','All'],['2','Legendary'],['3','Unique'],['0','Common']].map(([k,l])=>
+${[['all','All'],['fav','★ Favorites'],['2','Legendary'],['3','Unique'],['0','Common']].map(([k,l])=>
 `<button class="chip ${S.prFlt===k?'active':''}" data-prflt="${k}">${l}</button>`
 ).join('')}
 </div>
@@ -709,10 +712,12 @@ ${targetSlot>=0?`<button class="btn sm pri" data-equip-raw-item="${id}" data-slo
 async function renderProperties(main,meta,preserveCount){
 await Promise.all([loadData('p'),loadData('i')]);
 const q=S.q.trim().toLowerCase();
+const favSet=new Set(S.prFavs);
 const ib=getItemBuild();
 ensureItemInnateProp(ib);
 const eqSet=new Set(ib.props||[]);
 let list=DB.p.map((r,idx)=>({r,id:idx})).filter(({r})=>{
+if(S.prFlt==='fav'&&!favSet.has(r[0]))return false;
 if((S.prFlt==='0'||S.prFlt==='2'||S.prFlt==='3')&&String(r[1])!==S.prFlt)return false;
 if(q&&!matchesQuery(r[0]+' '+r[2]+' '+r[3]+' '+r[4]+' '+(r[5]||''),q))return false;
 return true;
@@ -731,6 +736,7 @@ const banner=(S.equipTarget&&S.equipTarget.type==='prop')?`<div class="equip-ban
 mountList(main,banner,list,({r,id})=>{
 const key='p_'+id;
 const open=S.expanded.has(key);
+const isFav=favSet.has(r[0]);
 const isEq=eqSet.has(r[0]);
 const isInnate=ib.innateProp===r[0];
 const tc=r[1]===2?'t-gold':r[1]===3?'t-red':'t-mut';
@@ -738,6 +744,7 @@ return `<div class="drow ${open?'open':''}" data-exp="${key}">
 <div class="dr-top">
 <div class="dr-l"><span class="dr-name">${esc(r[0])}${isEq?' <span class="t-grn" style="font-size:11px">●</span>':''}</span></div>
 <div class="dr-r">
+<button class="fav-btn ${isFav?'on':''}" data-prfav="${esc(r[0])}" title="Favorite">${isFav?'★':'☆'}</button>
 <span class="${tc}">${PR_TIERS[r[1]]||'Common'}</span>
 <span class="chev">›</span>
 </div>
@@ -1211,7 +1218,7 @@ root.innerHTML=`<div class="modal-bg" data-close-modal="1">
 <div class="modal-sheet">
 <div class="modal-h"><h3>Backup &amp; Restore Data</h3><button class="btn sm" data-close-modal="1">Close</button></div>
 <div class="modal-body">
-<div class="muted" style="margin-bottom:8px">Saved locally: <b>${S.charBuilds.length}</b> Character Build(s) · <b>${S.itemBuilds.length}</b> Item Build(s) · <b>${S.favs.length}</b> Favorite Evilities.</div>
+<div class="muted" style="margin-bottom:8px">Saved locally: <b>${S.charBuilds.length}</b> Character Build(s) · <b>${S.itemBuilds.length}</b> Item Build(s) · <b>${S.favs.length}</b> Fav Evilities · <b>${S.prFavs.length}</b> Fav Properties.</div>
 <div class="row-acts">
 <button class="btn pri" style="flex:1" id="m-export-json">Download JSON</button>
 <button class="btn cyan" style="flex:1" id="m-import-json">Upload JSON</button>
@@ -1295,6 +1302,14 @@ e.stopPropagation();
 const nm=favBtn.dataset.fav;
 const idx=S.favs.indexOf(nm);
 if(idx>=0)S.favs.splice(idx,1);else S.favs.push(nm);
+saveState();render();return;
+}
+const prFavBtn=e.target.closest('[data-prfav]');
+if(prFavBtn){
+e.stopPropagation();
+const nm=prFavBtn.dataset.prfav;
+const idx=S.prFavs.indexOf(nm);
+if(idx>=0)S.prFavs.splice(idx,1);else S.prFavs.push(nm);
 saveState();render();return;
 }
 const t=e.target.closest('button,[data-ev-rm],[data-ib-rmprop],[data-ev-tog]');
@@ -1493,6 +1508,7 @@ const payload={
 version:3,
 exportedAt:new Date().toISOString(),
 favs:S.favs,
+prFavs:S.prFavs,
 charBuilds:S.charBuilds,
 selCharId:S.selCharId,
 itemBuilds:S.itemBuilds,
@@ -1524,10 +1540,11 @@ const reader=new FileReader();
 reader.onload=()=>{
 try{
 const data=JSON.parse(String(reader.result||''));
-if(!data||typeof data!=='object'||(!Array.isArray(data.charBuilds)&&!Array.isArray(data.itemBuilds)&&!Array.isArray(data.favs))){
+if(!data||typeof data!=='object'||(!Array.isArray(data.charBuilds)&&!Array.isArray(data.itemBuilds)&&!Array.isArray(data.favs)&&!Array.isArray(data.prFavs))){
 toast('Invalid backup JSON file');return;
 }
 if(Array.isArray(data.favs))S.favs=data.favs;
+if(Array.isArray(data.prFavs))S.prFavs=data.prFavs;
 if(Array.isArray(data.charBuilds)&&data.charBuilds.length){
 S.charBuilds=data.charBuilds;
 S.selCharId=(data.selCharId&&S.charBuilds.some(c=>c.id===data.selCharId))?data.selCharId:S.charBuilds[0].id;
