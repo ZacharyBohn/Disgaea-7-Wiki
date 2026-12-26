@@ -20,10 +20,12 @@ const SLOT_NAMES=['Weapon','Acc 1','Acc 2','Acc 3'];
 const PER_PAGE=40;
 const CAP_LVUP=50000000;
 const CAP_JUICE=50000000;
+const CAP_JUICE_HPSP=3000000000;
 const CAP_SEAL=90000000;
+const CAP_SEAL_HPSP=9000000000;
 const CAP_APT=500;
 const CAP_STAT=999999999;
-const CAP_HPSP=9999999999;
+const CAP_HPSP=99999999999;
 const CAP_ITEM_STAT=99999999;
 const EV_CATS=[
 [0,'All'],[1,'Attack'],[2,'Defense'],[3,'Stats'],
@@ -99,6 +101,7 @@ maxRarity:false,
 maxLv:false,
 maxKb:false,
 maxInn:false,
+maxEnh:false,
 innType:'all',
 reinc:0,
 inherited:[0,0,0,0,0,0,0,0],
@@ -113,6 +116,7 @@ unit:'Warrior',
 maxLv:false,
 maxClass:false,
 maxApt:false,
+maxBills:false,
 maxSeal:false,
 maxJuice:false,
 equipIds:[null,null,null,null], // references itemBuilds by id
@@ -232,23 +236,33 @@ const lv=it.maxLv?500:0;
 const kb=it.maxKb?1000:0;
 const rarityMult=1+(rarity/100);
 const lvKbMult=1+((lv+kb)/100);
-const enhMult=(it.maxLv||it.maxKb)?1.15:1.0;
 const innFlat=[0,0,0,0,0,0,0,0];
 if(it.maxInn){
 const pair=DUAL_INNOCENTS.find(d=>d.id===it.innType)||DUAL_INNOCENTS[0];
 const perStat=pair.stats.length===2?400000:Math.floor((8*50000*2)/pair.stats.length);
 for(const idx of pair.stats)innFlat[idx]=perStat;
 }
+const rk=Math.max(1,it.rank||1);
 const total=new Array(8).fill(0);
 const active=new Array(8).fill(0);
 for(let i=0;i<8;i++){
-const b=it.base[i]||0;
-const enhBase=b>0?Math.floor(b*enhMult):0;
-const act=Math.floor(enhBase*rarityMult*lvKbMult);
+let b=it.base[i]||0;
+if(it.maxEnh){
+const multHpSp=i<2?2:1;
+for(let s=0;s<14;s++){
+b+=Math.floor((b*rk/2500)+(innFlat[i]/10000))*multHpSp+10;
+}
+}
+const act=Math.floor(b*rarityMult*lvKbMult);
 active[i]=act;
 total[i]=Math.min(CAP_ITEM_STAT,act+(it.inherited[i]||0)+innFlat[i]);
 }
-return {total,active,innFlat,rarity,lv,kb,mult:rarityMult*lvKbMult};
+const mv=(it.mv||0)+(it.maxEnh?1:0);
+const jm=(it.jm||0)+(it.maxEnh?5:0);
+const rng=(it.rng||0)+(it.maxEnh?1:0);
+const ctr=(it.ctr||0)+(it.maxEnh?1:0);
+const crt=(it.crt||0)+(it.maxEnh?3:0);
+return {total,active,innFlat,mv,jm,rng,ctr,crt,rarity,lv,kb,mult:rarityMult*lvKbMult};
 }
 function calcCharBuildStats(cb){
 const u=getUnit(cb.unit);
@@ -258,12 +272,13 @@ const cbt=u[5]; // [mv, movType, jm, atkRange, throwRange, counter, critPct]
 const evMap=new Map((DB.e||[]).map(r=>[r[0].toLowerCase(),r[6]||{}]));
 const prMap=new Map((DB.p||[]).map(r=>[r[0].toLowerCase(),r[6]||{}]));
 let stPct=0,apPct=0,dpPct=0,dmPct=0,dtPct=0,crAdd=0,cdPct=0,extraHits=0;
-let aptAdd=0,mvAdd=0,jmAdd=0,ctrAdd=0,rngAdd=0,movType=cbt[1];
+let aptAdd=0,mvAdd=0,jmAdd=0,ctrAdd=0,rngAdd=0,thrAdd=0,movType=cbt[1];
 let beltBoost=0,weaponBoost=0,glassesBoost=0;
 const perStatPct=[0,0,0,0,0,0,0,0];
 const saptAdd=[0,0,0,0,0,0,0,0];
 const eRes=u[7].slice();
 const wRes=u[6].slice();
+if(cb.maxBills){mvAdd+=3;jmAdd+=15;thrAdd+=3;ctrAdd+=3;}
 let uSlots=0,cSlots=0;
 for(const e of cb.ev){
 if(e.type===1||e.type===2)uSlots++;else cSlots+=e.cost;
@@ -295,13 +310,17 @@ if(fx.eq.glasses)glassesBoost+=fx.eq.glasses;
 }
 }
 const eqItems=cb.equipIds.map(id=>id?S.itemBuilds.find(x=>x.id===id)||null:null);
+const eqCalc=eqItems.map(it=>it?calcItemBuildStats(it):null);
 let epicCount=0,swingCount=0;
-for(const it of eqItems){
-if(!it)continue;
+for(let sIdx=0;sIdx<eqItems.length;sIdx++){
+const it=eqItems[sIdx],ic=eqCalc[sIdx];
+if(!it||!ic)continue;
 if(it.maxRarity)epicCount++;
-mvAdd+=(it.mv||0);
-jmAdd+=(it.jm||0);
-crAdd+=(it.crt||0);
+mvAdd+=ic.mv;
+jmAdd+=ic.jm;
+rngAdd+=ic.rng;
+ctrAdd+=ic.ctr;
+crAdd+=ic.crt;
 for(const pn of (it.props||[])){
 const pl=pn.toLowerCase();
 const pfx=prMap.get(pl)||{};
@@ -332,13 +351,11 @@ if(cb.maxClass)return i<2?Math.floor(CAP_LVUP*1.5):CAP_LVUP;
 const v=Math.floor(b*(1+9998*0.45));
 return Math.min(CAP_LVUP,v);
 });
-const juiceAdd=cb.maxJuice?CAP_JUICE:0;
-const sealAdd=cb.maxSeal?CAP_SEAL:0;
 const rarityMatch=Math.max(0,(epicCount-1)*5);
 const masteryBonus=cb.maxLv?200:0;
 const slotContrib=eqItems.map((it,sIdx)=>{
-if(!it)return [0,0,0,0,0,0,0,0];
-const ist=calcItemBuildStats(it).total;
+if(!it||!eqCalc[sIdx])return [0,0,0,0,0,0,0,0];
+const ist=eqCalc[sIdx].total;
 const mAdd=sIdx===0?masteryBonus:0;
 const catL=(it.cat||'').toLowerCase();
 const bnL=(it.baseName||'').toLowerCase();
@@ -355,6 +372,8 @@ for(let i=0;i<8;i++)eqTotal[i]+=sc[i];
 const finalStats=new Array(8).fill(0);
 const slotDelta=slotContrib.map(sc=>sc.map((v,i)=>Math.floor(v*Math.max(0.1,1+(stPct+perStatPct[i])/100))));
 for(let i=0;i<8;i++){
+const juiceAdd=cb.maxJuice?(i<2?CAP_JUICE_HPSP:CAP_JUICE):0;
+const sealAdd=cb.maxSeal?(i<2?CAP_SEAL_HPSP:CAP_SEAL):0;
 const raw=lvStats[i]+juiceAdd+sealAdd+eqTotal[i];
 const mult=Math.max(0.1,1+(stPct+perStatPct[i])/100);
 const cap=i<2?CAP_HPSP:CAP_STAT;
@@ -365,7 +384,7 @@ mv:cbt[0]+mvAdd,
 movType:MOV_TYPES[movType]||'Normal',
 jm:cbt[2]+jmAdd,
 atkRange:cbt[3]+rngAdd,
-throwRange:cbt[4],
+throwRange:cbt[4]+thrAdd,
 counter:cbt[5]+ctrAdd,
 crit:Math.min(100,Math.max(0,cbt[6]+crAdd))
 };
@@ -805,6 +824,13 @@ main.innerHTML=`
 </div>
 </div>
 <div class="seg-item">
+<span class="seg-lbl">Bills</span>
+<div class="seg">
+<button class="seg-opt ${!cb.maxBills?'active':''}" data-cbset="maxBills" data-val="0">None</button>
+<button class="seg-opt ${cb.maxBills?'active hi':''}" data-cbset="maxBills" data-val="1">Max</button>
+</div>
+</div>
+<div class="seg-item">
 <span class="seg-lbl">Seal</span>
 <div class="seg">
 <button class="seg-opt ${!cb.maxSeal?'active':''}" data-cbset="maxSeal" data-val="0">0</button>
@@ -976,6 +1002,13 @@ ${itemIcon(ib.cat,'ev-ico')}
 <button class="seg-opt ${ib.maxInn?'active hi':''}" data-ibset="maxInn" data-val="1">Max</button>
 </div>
 </div>
+<div class="seg-item">
+<span class="seg-lbl">Enh</span>
+<div class="seg">
+<button class="seg-opt ${!ib.maxEnh?'active':''}" data-ibset="maxEnh" data-val="0">None</button>
+<button class="seg-opt ${ib.maxEnh?'active hi':''}" data-ibset="maxEnh" data-val="1">Max</button>
+</div>
+</div>
 </div>
 ${ib.maxInn?`<div style="margin-top:6px">
 <select id="ib-inn-type" style="width:100%">
@@ -984,7 +1017,7 @@ ${DUAL_INNOCENTS.map(d=>`<option value="${d.id}" ${ib.innType===d.id?'selected':
 </div>`:''}
 <div class="sec-h" style="margin-top:8px">
 <h2>Item Stats</h2>
-<span class="muted mono">MV ${ib.mv||0} · JM ${ib.jm||0} · CRT ${ib.crt||0}%</span>
+<span class="muted mono">MV ${st.mv} · JM ${st.jm} · RNG ${st.rng} · CTR ${st.ctr} · CRT ${st.crt}%</span>
 </div>
 <div class="stat-table">
 ${STATS.map((sn,i)=>{
