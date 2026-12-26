@@ -217,12 +217,12 @@ import zipfile, xml.etree.ElementTree as ET, hashlib, openpyxl
 HASH_TO_CAT = {
     '2d3523ce': 1,  # Sword (Attack / Damage)
     '2bf9472e': 2,  # Helmet (Defense)
-    '760bf3fb': 3,  # Fist (Stats)
+    'b5a7fd22': 3,  # Fist (Hit / Accuracy)
     '5be92989': 4,  # Evade (Evasion)
-    'b788074a': 5,  # Crit Orb (Critical)
+    '760bf3fb': 5,  # Fireball Orb (Stats)
     '97b51861': 6,  # Heart (HP)
     '36d0d83c': 7,  # Water Drop (SP)
-    'b5a7fd22': 8,  # Arrow (Accuracy / Hit)
+    'b788074a': 8,  # Lightning Arrow (Critical)
     'a81b52b8': 9,  # Sprout (Recovery / Healing)
     'a8c2b8b6': 10, # Wand / Support
     '4e06d233': 11, # Wing (Movement)
@@ -263,16 +263,16 @@ def fallback_cat(desc):
     d = (desc or '').lower()
     if 'attack power' in d or 'damage dealt' in d: return 1
     if 'damage taken' in d or 'defense power' in d: return 2
-    if 'critical' in d: return 5
+    if 'critical' in d: return 8
     if 'evasion' in d or 'evade' in d: return 4
-    if 'accuracy' in d or 'always hit' in d: return 8
+    if 'accuracy' in d or 'always hit' in d or 'guaranteed hit' in d: return 3
     if 'move' in d or 'jump' in d or 'warp' in d: return 11
     if 'heal' in d or 'recover' in d or 'cure' in d: return 9
     if 'exp' in d or 'mana' in d or 'hl' in d or 'steal' in d or 'chest' in d: return 14
     if 'ailment' in d or 'poison' in d or 'decrease' in d: return 12
     if 'sp cost' in d or 'sp ' in d: return 7
     if 'max hp' in d: return 6
-    if 'stats' in d: return 3
+    if 'stats' in d: return 5
     return 15
 
 # Evilities -> d/e.json
