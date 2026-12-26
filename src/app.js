@@ -167,6 +167,8 @@ const S={
   showApt:false,
   showRes:false,
   showCorr:false,
+  reorderEv:false,
+  reorderProp:false,
   selSlot:-1, // 0..3 selected equipped slot on Character Build
   equipTarget:null, // {type:'ev'|'prop'|'item', slot?:0..3}
 
@@ -1018,7 +1020,10 @@ function renderCharBuild(main){
     <div class="card">
       <div class="card-h" style="margin-bottom:6px">
         <div class="card-t">Evilities <span class="muted mono"><span class="${st.uSlots>(cb.maxSlots?4:3)?'t-red':''}">U:${st.uSlots}/${cb.maxSlots?4:3}</span> · <span class="${st.cSlots>(cb.maxSlots?30:24)?'t-red':''}">C:${st.cSlots}/${cb.maxSlots?30:24}</span></span></div>
-        <button class="btn sm pri" id="cb-equip-ev">Equip Evilities</button>
+        <div style="display:flex;gap:5px;flex:0 0 auto">
+          ${cb.ev.length>1?`<button class="btn sm ${S.reorderEv?'grn':''}" id="cb-reorder-ev">${S.reorderEv?'Done':'Reorder'}</button>`:''}
+          <button class="btn sm pri" id="cb-equip-ev">Equip Evilities</button>
+        </div>
       </div>
       ${cb.ev.length?`<div class="dlist">
         ${cb.ev.map((e,idx)=>{
@@ -1028,14 +1033,19 @@ function renderCharBuild(main){
           const isUniq=(e.type===1||e.type===2||e.innate);
           return `<div class="drow ${isUniq?'ev-uniq':''}" style="cursor:default;${e.on?'':'opacity:.5'}">
             <div class="dr-top">
-              <div class="dr-l" data-ev-tog="${idx}" style="cursor:pointer">
+              <div class="dr-l" ${S.reorderEv?'':`data-ev-tog="${idx}" style="cursor:pointer"`}>
                 ${evIcon(ic,'ev-ico')}
                 <span class="dr-name" style="${e.on?'':'text-decoration:line-through'}">${esc(e.name)}</span>
               </div>
               <div class="dr-r">
-                ${e.innate?'<span class="t-gold" style="font-size:11px">Default</span>':`<span class="t-red mono">C${e.cost}</span>`}
-                <button class="btn sm" data-ev-tog="${idx}" title="Toggle active">${e.on?'On':'Off'}</button>
-                ${e.innate?'':`<button class="btn sm" data-ev-rm="${idx}" style="color:var(--red)" title="Remove">×</button>`}
+                ${S.reorderEv?`
+                  <button class="btn sm" data-ev-mv="${idx}" data-dir="-1" ${idx===0?'disabled':''} title="Move up">↑</button>
+                  <button class="btn sm" data-ev-mv="${idx}" data-dir="1" ${idx===cb.ev.length-1?'disabled':''} title="Move down">↓</button>
+                `:`
+                  ${e.innate?'<span class="t-gold" style="font-size:11px">Default</span>':`<span class="t-red mono">C${e.cost}</span>`}
+                  <button class="btn sm" data-ev-tog="${idx}" title="Toggle active">${e.on?'On':'Off'}</button>
+                  ${e.innate?'':`<button class="btn sm" data-ev-rm="${idx}" style="color:var(--red)" title="Remove">×</button>`}
+                `}
               </div>
             </div>
             ${desc?`<div class="dr-sub"><span class="dr-desc">${esc(desc)}</span></div>`:''}
@@ -1136,7 +1146,10 @@ function renderItemBuild(main){
     <div class="card">
       <div class="card-h" style="margin-bottom:6px">
         <div class="card-t">Properties <span class="muted mono">${(ib.props||[]).length}/7</span></div>
-        <button class="btn sm pri" id="ib-equip-prop">Equip Properties</button>
+        <div style="display:flex;gap:5px;flex:0 0 auto">
+          ${(ib.props||[]).length>1?`<button class="btn sm ${S.reorderProp?'grn':''}" id="ib-reorder-prop">${S.reorderProp?'Done':'Reorder'}</button>`:''}
+          <button class="btn sm pri" id="ib-equip-prop">Equip Properties</button>
+        </div>
       </div>
       ${(ib.props||[]).length?`<div class="dlist">
         ${(ib.props||[]).map((pn,idx)=>{
@@ -1149,8 +1162,13 @@ function renderItemBuild(main){
             <div class="dr-top">
               <div class="dr-l"><span class="dr-name">${esc(pn)}</span></div>
               <div class="dr-r">
-                ${isInnate?'<span class="t-gold" style="font-size:11px">Default</span>':`<span class="${tc}" style="font-size:11px">${PR_TIERS[tier]||'Common'}</span>`}
-                ${isInnate?'':`<button class="btn sm" data-ib-rmprop="${idx}" style="color:var(--red)" title="Remove">×</button>`}
+                ${S.reorderProp?`
+                  <button class="btn sm" data-prop-mv="${idx}" data-dir="-1" ${idx===0?'disabled':''} title="Move up">↑</button>
+                  <button class="btn sm" data-prop-mv="${idx}" data-dir="1" ${idx===(ib.props||[]).length-1?'disabled':''} title="Move down">↓</button>
+                `:`
+                  ${isInnate?'<span class="t-gold" style="font-size:11px">Default</span>':`<span class="${tc}" style="font-size:11px">${PR_TIERS[tier]||'Common'}</span>`}
+                  ${isInnate?'':`<button class="btn sm" data-ib-rmprop="${idx}" style="color:var(--red)" title="Remove">×</button>`}
+                `}
               </div>
             </div>
             ${desc?`<div class="dr-sub no-ico"><span class="dr-desc">${esc(desc)}</span></div>`:''}
@@ -1512,7 +1530,13 @@ $('#main').addEventListener('click',e=>{
     if(t.dataset.unequipSlot!==undefined){
       const cb=getCharBuild();cb.equipIds[+t.dataset.unequipSlot]=null;S.selSlot=-1;saveState();render();return;
     }
-    if(t.id==='cb-equip-ev'){S.equipTarget={type:'ev'};S.tab='e';S.page=1;render(true,true);return;}
+    if(t.id==='cb-reorder-ev'){S.reorderEv=!S.reorderEv;render();return;}
+    if(t.dataset.evMv!==undefined){
+      const cb=getCharBuild(),i=+t.dataset.evMv,j=i+(+t.dataset.dir);
+      if(j>=0&&j<cb.ev.length){[cb.ev[i],cb.ev[j]]=[cb.ev[j],cb.ev[i]];saveState();render();}
+      return;
+    }
+    if(t.id==='cb-equip-ev'){S.reorderEv=false;S.equipTarget={type:'ev'};S.tab='e';render(true,true);return;}
     if(t.dataset.evRm!==undefined){const cb=getCharBuild();cb.ev.splice(+t.dataset.evRm,1);saveState();render();return;}
     if(t.dataset.evTog!==undefined){const cb=getCharBuild();const ev=cb.ev[+t.dataset.evTog];if(ev)ev.on=!ev.on;saveState();render();return;}
 
@@ -1520,19 +1544,25 @@ $('#main').addEventListener('click',e=>{
       const cur=getCharBuild();
       const nb=JSON.parse(JSON.stringify(cur));
       nb.id='ch_'+uid();nb.name=cur.name+' Copy';
-      S.charBuilds.unshift(nb);S.selCharId=nb.id;saveState();render(true);toast(`Copied "${cur.name}"`);return;
+      S.charBuilds.unshift(nb);S.selCharId=nb.id;S.reorderEv=false;saveState();render(true);toast(`Copied "${cur.name}"`);return;
     }
     if(t.id==='cb-load'){S.modal={type:'loadChar'};renderModal();return;}
     if(t.id==='cb-new'){
       const nb=makeDefaultCharBuild({name:'Male Warrior #'+(S.charBuilds.length+1)});
       applyUnitDefaultEvilities(nb,true);
-      S.charBuilds.unshift(nb);S.selCharId=nb.id;S.selSlot=-1;saveState();render(true);toast('Created new Character Build');return;
+      S.charBuilds.unshift(nb);S.selCharId=nb.id;S.selSlot=-1;S.reorderEv=false;saveState();render(true);toast('Created new Character Build');return;
     }
 
     // Item Build controls
     if(t.dataset.ibset){const ib=getItemBuild();ib[t.dataset.ibset]=t.dataset.val==='1';saveState();render();return;}
-    if(t.id==='ib-select-item'){S.tab='i';S.page=1;render(true,true);return;}
-    if(t.id==='ib-equip-prop'){S.equipTarget={type:'prop'};S.tab='p';S.page=1;render(true,true);return;}
+    if(t.id==='ib-select-item'){S.reorderProp=false;S.tab='i';render(true,true);return;}
+    if(t.id==='ib-reorder-prop'){S.reorderProp=!S.reorderProp;render();return;}
+    if(t.dataset.propMv!==undefined){
+      const ib=getItemBuild(),p=ib.props||[],i=+t.dataset.propMv,j=i+(+t.dataset.dir);
+      if(j>=0&&j<p.length){[p[i],p[j]]=[p[j],p[i]];saveState();render();}
+      return;
+    }
+    if(t.id==='ib-equip-prop'){S.reorderProp=false;S.equipTarget={type:'prop'};S.tab='p';render(true,true);return;}
     if(t.dataset.ibRmprop!==undefined){const ib=getItemBuild();ib.props.splice(+t.dataset.ibRmprop,1);saveState();render();return;}
     if(t.id==='ib-reinc'){loadData('i').then(()=>{S.modal={type:'reinc',step:'choose'};renderModal();});return;}
     if(t.id==='ib-copy'){
