@@ -677,6 +677,7 @@ let bi=2,bv=0;
 for(let i=0;i<Math.min(8,st.length);i++)if(st[i]>bv){bv=st[i];bi=i;}
 topStat=bv>0?`${STATS[bi]} ${fmt(bv)}`:'';
 }
+const isCons=r[1]===2||itemCatId(cat)===16;
 return `<div class="drow ${open?'open':''}" data-exp="${key}">
 <div class="dr-top">
 <div class="dr-l">
@@ -697,10 +698,10 @@ ${open?`<div class="dr-exp">
 ${st.length?`<div class="sgrid">${STATS.map((sn,i)=>`<div class="sbox"><span class="k">${sn}</span><span class="v mono">${fmt(st[i]||0)}</span></div>`).join('')}</div>`:''}
 ${(st[8]||st[9]||st[10])?`<div class="src-line mono">MV ${st[8]||0} · JM ${st[9]||0} · CRT ${st[10]||0}%</div>`:''}
 ${r[7]?`<div class="src-line"><b>Obtain:</b> ${esc(r[7])}</div>`:''}
-<div class="row-acts">
+${!isCons?`<div class="row-acts">
 ${targetSlot>=0?`<button class="btn sm pri" data-equip-raw-item="${id}" data-slot="${targetSlot}">Equip to ${SLOT_NAMES[targetSlot]}</button>`:''}
 <button class="btn sm cyan" data-open-item-build="${id}">Open in Item Build</button>
-</div>
+</div>`:''}
 </div>`:''}
 </div>`;
 },preserveCount);
