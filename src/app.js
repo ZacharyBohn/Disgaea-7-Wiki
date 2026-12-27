@@ -408,6 +408,8 @@ function calcCharBuildStats(cb){
     }
   }
   if(balanceRes){eRes.fill(0);wRes.fill(0);}
+  for(let i=0;i<eRes.length;i++)eRes[i]=Math.min(100,eRes[i]);
+  for(let i=0;i<wRes.length;i++)wRes[i]=Math.min(100,wRes[i]);
   extraHits+=swingCount;
 
   // Peerless (+200% weapon stats when no armor/accessories equipped in slots 1-3)
