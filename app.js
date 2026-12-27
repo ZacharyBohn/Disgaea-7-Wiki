@@ -360,6 +360,8 @@ if(pfx.wr)for(const [k,v] of Object.entries(pfx.wr))wRes[+k]+=v;
 }
 }
 if(balanceRes){eRes.fill(0);wRes.fill(0);}
+for(let i=0;i<eRes.length;i++)eRes[i]=Math.min(100,eRes[i]);
+for(let i=0;i<wRes.length;i++)wRes[i]=Math.min(100,wRes[i]);
 extraHits+=swingCount;
 const hasArmor=eqItems.slice(1).some(it=>it&&!(it.cat||'').toLowerCase().includes('weapon'));
 const effWeaponBoost=weaponBoost+(hasArmor?0:weaponNoArmorBoost);
