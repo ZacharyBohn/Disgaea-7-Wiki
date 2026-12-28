@@ -85,8 +85,24 @@ async function loadData(key){
 if(DB[key])return DB[key];
 const r=await fetch('d/'+key+'.json');
 const d=await r.json();
-if(key==='i'){DB.cats=d.c;DB.i=d.i;}else{DB[key]=d;}
+if(key==='i'){DB.cats=d.c;DB.i=d.i;syncSavedItemBuilds();}else{DB[key]=d;}
 return DB[key];
+}
+function syncSavedItemBuilds(){
+if(!DB.i||!S.itemBuilds)return;
+let changed=false;
+for(const ib of S.itemBuilds){
+const rec=DB.i.find(r=>r[1]<2&&r[3]===ib.baseName&&r[0]===ib.dim)||DB.i.find(r=>r[1]<2&&r[3]===ib.baseName);
+if(!rec)continue;
+const st=rec[5]||[];
+const nb=STATS.map((_,i)=>st[i]||0);
+const mv=st[8]||0,jm=st[9]||0,crt=st[10]||0,rng=st[11]||0,ctr=st[12]||0;
+if(ib.mv!==mv||ib.jm!==jm||ib.crt!==crt||ib.rng!==rng||ib.ctr!==ctr||nb.some((v,i)=>v!==(ib.base&&ib.base[i]))){
+ib.base=nb;ib.mv=mv;ib.jm=jm;ib.crt=crt;ib.rng=rng;ib.ctr=ctr;
+changed=true;
+}
+}
+if(changed)saveState();
 }
 function makeDefaultItemBuild(overrides){
 return Object.assign({
@@ -95,9 +111,9 @@ name:'Trapezohedron',
 baseName:'Trapezohedron',
 dim:1,
 rank:40,
-cat:'Emblems',
-base:[33572,33572,33572,33572,33572,33572,33572,33572],
-mv:1,jm:10,crt:5,
+cat:'Emblem',
+base:[181432,181432,33572,33572,33572,33572,33572,33572],
+mv:0,jm:0,crt:0,rng:0,ctr:0,
 maxRarity:false,
 maxLv:false,
 maxKb:false,
@@ -328,7 +344,7 @@ if(!it||!ic)continue;
 if(it.maxRarity)epicCount++;
 mvAdd+=ic.mv;
 jmAdd+=ic.jm;
-rngAdd+=ic.rng;
+if(sIdx>0)rngAdd+=ic.rng;
 ctrAdd+=ic.ctr;
 crAdd+=ic.crt;
 for(const pn of (it.props||[])){
@@ -401,11 +417,12 @@ const mult=Math.max(0.1,1+(stPct+perStatPct[i])/100);
 const cap=i<2?CAP_HPSP:CAP_STAT;
 finalStats[i]=Math.min(cap,Math.floor(raw*mult));
 }
+const wepRng=(eqCalc[0]&&eqCalc[0].rng>0)?eqCalc[0].rng:cbt[3];
 const combat={
 mv:cbt[0]+mvAdd,
 movType:MOV_TYPES[movType]||'Normal',
 jm:cbt[2]+jmAdd,
-atkRange:cbt[3]+rngAdd,
+atkRange:wepRng+rngAdd,
 throwRange:cbt[4]+thrAdd,
 counter:cbt[5]+ctrAdd,
 crit:Math.min(100,Math.max(0,cbt[6]+crAdd))
@@ -475,7 +492,7 @@ ${[['all','All'],['carnage','Carnage'],['normal','Normal'],['g0','Weapons'],['g1
 <div class="fp-sec">
 <div class="fp-lbl">Sort By (Highest First)</div>
 <div class="fp-chips">
-${[['rank','Rank ↓'],['hp','HP'],['sp','SP'],['atk','ATK'],['def','DEF'],['int','INT'],['res','RES'],['hit','HIT'],['spd','SPD'],['mv','MV'],['jm','JM'],['crt','CRT']].map(([k,l])=>
+${[['rank','Rank ↓'],['hp','HP'],['sp','SP'],['atk','ATK'],['def','DEF'],['int','INT'],['res','RES'],['hit','HIT'],['spd','SPD'],['mv','MV'],['jm','JM'],['rng','RNG'],['ctr','CTR'],['crt','CRT']].map(([k,l])=>
 `<button class="chip ${S.itSort===k?'active':''}" data-itsort="${k}">${l}</button>`
 ).join('')}
 </div>
@@ -647,7 +664,7 @@ ${isInnate?`<button class="btn sm gold" disabled>Default (Locked)</button>`:`<bu
 </div>`;
 },preserveCount);
 }
-const STAT_SORT_IDX={hp:0,sp:1,atk:2,def:3,int:4,res:5,hit:6,spd:7,mv:8,jm:9,crt:10};
+const STAT_SORT_IDX={hp:0,sp:1,atk:2,def:3,int:4,res:5,hit:6,spd:7,mv:8,jm:9,crt:10,rng:11,ctr:12};
 async function renderItems(main,meta,preserveCount){
 await loadData('i');
 const q=S.q.trim().toLowerCase();
@@ -683,7 +700,7 @@ const banner=(S.equipTarget&&S.equipTarget.type==='item')?`<div class="equip-ban
 <button class="btn sm cyan" id="back-build">Cancel</button>
 </div>`:'';
 const sortIdx=S.itSort in STAT_SORT_IDX?STAT_SORT_IDX[S.itSort]:-1;
-const statLabels=['HP','SP','ATK','DEF','INT','RES','HIT','SPD','MV','JM','CRT'];
+const statLabels=['HP','SP','ATK','DEF','INT','RES','HIT','SPD','MV','JM','CRT','RNG','CTR'];
 const targetSlot=(S.equipTarget&&S.equipTarget.type==='item')?S.equipTarget.slot:-1;
 mountList(main,banner,list,({r,id})=>{
 const key='i_'+id;
@@ -692,7 +709,7 @@ const cat=DB.cats[r[2]]||'Item';
 const st=r[5]||[];
 let topStat='';
 if(sortIdx>=0){
-topStat=`${statLabels[sortIdx]} ${fmt(st[sortIdx]||0)}`;
+topStat=`${statLabels[sortIdx]} ${fmt(st[sortIdx]||0)}${sortIdx===10?'%':''}`;
 }else{
 let bi=2,bv=0;
 for(let i=0;i<Math.min(8,st.length);i++)if(st[i]>bv){bv=st[i];bi=i;}
@@ -717,7 +734,7 @@ ${topStat?`<span class="dr-stat mono">${topStat}</span>`:''}
 </div>
 ${open?`<div class="dr-exp">
 ${st.length?`<div class="sgrid">${STATS.map((sn,i)=>`<div class="sbox"><span class="k">${sn}</span><span class="v mono">${fmt(st[i]||0)}</span></div>`).join('')}</div>`:''}
-${(st[8]||st[9]||st[10])?`<div class="src-line mono">MV ${st[8]||0} · JM ${st[9]||0} · CRT ${st[10]||0}%</div>`:''}
+${(st[8]||st[9]||st[10]||st[11]||st[12])?`<div class="src-line mono">MV ${st[8]||0} · JM ${st[9]||0} · RNG ${st[11]||0} · CTR ${st[12]||0} · CRT ${st[10]||0}%</div>`:''}
 ${r[7]?`<div class="src-line"><b>Obtain:</b> ${esc(r[7])}</div>`:''}
 ${!isCons?`<div class="row-acts">
 ${targetSlot>=0?`<button class="btn sm pri" data-equip-raw-item="${id}" data-slot="${targetSlot}">Equip to ${SLOT_NAMES[targetSlot]}</button>`:''}
@@ -1277,6 +1294,8 @@ base,
 mv:st[8]||0,
 jm:st[9]||0,
 crt:st[10]||0,
+rng:st[11]||0,
+ctr:st[12]||0,
 innateProp:inn||undefined,
 props
 });
@@ -1529,7 +1548,7 @@ ib.inherited=STATS.map((_,i)=>Math.min(i<2?CAP_ITEM_HPSP:CAP_ITEM_STAT,Math.ceil
 ib.baseName=target[3];
 ib.dim=target[0];ib.rank=target[4]||0;ib.cat=DB.cats[target[2]]||'Item';
 ib.base=STATS.map((_,i)=>st[i]||0);
-ib.mv=st[8]||0;ib.jm=st[9]||0;ib.crt=st[10]||0;
+ib.mv=st[8]||0;ib.jm=st[9]||0;ib.crt=st[10]||0;ib.rng=st[11]||0;ib.ctr=st[12]||0;
 ib.innateProp=undefined;
 ib.props=(S.modal.keepProps||[]).slice(0,7);
 ensureItemInnateProp(ib);
@@ -1597,6 +1616,7 @@ S.selCharId=(data.selCharId&&S.charBuilds.some(c=>c.id===data.selCharId))?data.s
 }
 if(Array.isArray(data.itemBuilds)&&data.itemBuilds.length){
 S.itemBuilds=data.itemBuilds;
+syncSavedItemBuilds();
 S.selItemId=(data.selItemId&&S.itemBuilds.some(x=>x.id===data.selItemId))?data.selItemId:S.itemBuilds[0].id;
 }
 S.selSlot=-1;S.modal=null;

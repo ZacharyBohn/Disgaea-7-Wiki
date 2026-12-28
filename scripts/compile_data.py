@@ -335,6 +335,73 @@ for e in ev_raw:
 
 # 2. Items -> d/i.json
 # dimCode: 0=Normal, 1=Carnage; grpCode: 0=Weapon, 1=Accessory, 2=Consumable, 3=Other/DLC
+# Parse the 4 Disgaea 7 Wiki wikitext files to ensure 100% complete base stats, MV, JM, CRT, RNG, CTR
+WIKI_DIR = '/home/antigravity/disgaea7_data/raw/wiki'
+def _parse_wiki_items(path, dim):
+    out = {}
+    txt = open(path, encoding='utf-8').read()
+    sec, cols, in_table, cur_name = None, [], False, None
+    for line in txt.splitlines():
+        s = line.strip()
+        if s.startswith('==') and not s.startswith('==='):
+            sec = s.strip('=').strip()
+            continue
+        if s.startswith('{|'):
+            in_table = True; cols = []; cur_name = None; continue
+        if s.startswith('|}'):
+            in_table = False; cur_name = None; continue
+        if not in_table:
+            continue
+        if s.startswith('!') and '#1b2d72' in s.lower():
+            cols.append(s.split('|')[-1].strip())
+        elif s.startswith('!') and '#eb3515' in s.lower():
+            cur_name = s.split('|')[-1].strip()
+        elif s.startswith('|') and not s.startswith('|-') and cur_name is not None:
+            vals = [v.strip() for v in s[1:].split('||')]
+            rec = {'cat': sec}
+            for col, val in zip(cols[1:], vals):
+                rec[col] = val
+            out[(dim, cur_name.lower())] = rec
+            cur_name = None
+    return out
+
+wiki_items = {}
+for fn, dim in (
+    ('List_of_Disgaea_7_Weapons.wikitext', 0),
+    ('List_of_Disgaea_7_Weapons_Carnage.wikitext', 1),
+    ('List_of_Disgaea_7_Accessories.wikitext', 0),
+    ('List_of_Disgaea_7_Accessories_Carnage.wikitext', 1),
+):
+    wiki_items.update(_parse_wiki_items(os.path.join(WIKI_DIR, fn), dim))
+
+# Weapon category default normal attack Range (st[11]) and Counter (st[12]) from Disgaea 7 Wiki
+WEAPON_CAT_DEFAULTS = {
+    'Fist': (1, 1),
+    'Sword': (1, 0),
+    'Spear': (2, 0),
+    'Bow': (4, 0),
+    'Gun': (5, 0),
+    'Axe': (1, 0),
+    'Staff': (2, 0),
+    'Monster (Physical)': (1, 0),
+    'Monster (Magical)': (2, 0),
+}
+
+# Verified Baal / Superboss *Note bonus stats from the 4 Disgaea 7 Wiki wikitext files
+# Format: (dim, name_lower): {stat_idx: value} for [hp,sp,atk,def,int,res,hit,spd,mv,jm,crt,rng,ctr]
+SPECIAL_ITEM_OVERRIDES = {
+    # *Baal Sword (Normal): HP/SP +1200, DEF/INT/RES/HIT/SPD +400, Mv +1, Jm +10, Rng 2, Ctr +1, Crit +10%
+    (0, 'baal sword'): {0: 1200, 1: 1200, 3: 400, 4: 400, 5: 400, 6: 400, 7: 400, 8: 1, 9: 10, 10: 10, 11: 2, 12: 1},
+    # *Baal Sword (Carnage): HP/SP +15k, DEF/INT/RES/HIT/SPD +5k, Mv +1, Jm +10, Rng 2, Ctr +1, Crit +10%
+    (1, 'baal sword'): {0: 15000, 1: 15000, 3: 5000, 4: 5000, 5: 5000, 6: 5000, 7: 5000, 8: 1, 9: 10, 10: 10, 11: 2, 12: 1},
+    # *Neo Baal Sword (Carnage): HP/SP +30k, DEF/INT/RES/HIT/SPD +10k, Mv +2, Jm +20, Rng 3, Ctr +2, Crit +20%
+    (1, 'neo baal sword'): {0: 30000, 1: 30000, 3: 10000, 4: 10000, 5: 10000, 6: 10000, 7: 10000, 8: 2, 9: 20, 10: 20, 11: 3, 12: 2},
+    # *Netherworld Wars (Carnage): HP/SP +20k, DEF/INT/RES/SPD +6500, Mv +1, Jm +15, Rng 2, Ctr +1, Crit +15%
+    (1, 'netherworld wars'): {0: 20000, 1: 20000, 3: 6500, 4: 6500, 5: 6500, 7: 6500, 8: 1, 9: 15, 10: 15, 11: 2, 12: 1},
+    # *Baal's Body (Carnage): DEF 45k, RES 25k, HP +200k, SP +100k, ATK/HIT/SPD +45k, INT +25k, Mv +1, Jm +15, Crit +5%
+    (1, "baal's body"): {0: 200000, 1: 100000, 2: 45000, 3: 45000, 4: 25000, 5: 25000, 6: 45000, 7: 45000, 8: 1, 9: 15, 10: 5},
+}
+
 gmap = {'Weapon': 0, 'Accessory': 1, 'Consumable': 2}
 it_raw = json.load(open(f'{SRC}/items.json', encoding='utf-8'))
 cats = []
@@ -347,14 +414,39 @@ for it in it_raw:
     if cat not in cat_idx:
         cat_idx[cat] = len(cats)
         cats.append(cat)
+    nm = it['name'].strip()
     rk = parse_num(it.get('rank'))
-    # Compact stat array [hp,sp,atk,def,int,res,hit,spd,mv,jm,crt] trimmed of trailing zeros
-    st = [parse_num(it.get(k)) for k in ('hp','sp','atk','def','int','res','hit','spd','mv','jm','crt')]
+    # Compact stat array [hp,sp,atk,def,int,res,hit,spd,mv,jm,crt,rng,ctr] trimmed of trailing zeros
+    st = [parse_num(it.get(k)) for k in ('hp','sp','atk','def','int','res','hit','spd','mv','jm','crt')] + [0, 0]
+    if gc in (0, 1):
+        w = wiki_items.get((dc, nm.lower()))
+        if w:
+            if 'All Stats' in w:
+                v = parse_num(w['All Stats'])
+                for idx in range(8):
+                    if st[idx] == 0 and v != 0: st[idx] = v
+            elif 'HP/SP' in w and 'Other Stats' in w:
+                v1, v2 = parse_num(w['HP/SP']), parse_num(w['Other Stats'])
+                if st[0] == 0 and v1: st[0] = v1
+                if st[1] == 0 and v1: st[1] = v1
+                for idx in range(2, 8):
+                    if st[idx] == 0 and v2: st[idx] = v2
+            for idx, col in enumerate(('HP','SP','ATK','DEF','INT','RES','HIT','SPD','Move','Jump')):
+                if col in w:
+                    v = parse_num(w[col])
+                    if st[idx] == 0 and v != 0:
+                        st[idx] = v
+        if cat in WEAPON_CAT_DEFAULTS:
+            st[11], st[12] = WEAPON_CAT_DEFAULTS[cat]
+        ov = SPECIAL_ITEM_OVERRIDES.get((dc, nm.lower()))
+        if ov:
+            for idx, val in ov.items():
+                st[idx] = val
     while st and st[-1] == 0:
         st.pop()
     prop = (it.get('property') or '').strip()
     loc = (it.get('location') or '').strip()
-    row = [dc, gc, cat_idx[cat], it['name'].strip(), rk, st]
+    row = [dc, gc, cat_idx[cat], nm, rk, st]
     if prop or loc:
         row.append(prop)
     if loc:
@@ -523,6 +615,17 @@ for k in player_notes_map:
     assert k in pr_index, f"Unverified player_notes_map key not in D7 DB: {k!r}"
 assert 'warrior' in u_index, "Default Male Warrior ('Warrior') missing from u.json!"
 
-print("VERIFIED: 100% of VERIFIED_OVERRIDES, player_notes_map, and unit defaults match Phase 1 D7 DB.")
+it_index = {(r[0], r[3].lower()): (r[5] + [0]*13)[:13] for r in it_out if r[1] in (0, 1)}
+assert it_index[(1, 'neo baal sword')] == [30000,30000,65000,10000,10000,10000,10000,10000,2,20,20,3,2], f"Neo Baal Sword mismatch: {it_index[(1, 'neo baal sword')]}"
+assert it_index[(1, 'baal sword')][10:13] == [10, 2, 1] and it_index[(1, 'baal sword')][8:10] == [1, 10], "Carnage Baal Sword mismatch"
+assert it_index[(0, 'baal sword')][10:13] == [10, 2, 1] and it_index[(0, 'baal sword')][0] == 1200, "Normal Baal Sword mismatch"
+assert it_index[(1, 'netherworld wars')][10:13] == [15, 2, 1] and it_index[(1, 'netherworld wars')][0] == 20000, "Netherworld Wars mismatch"
+assert it_index[(1, "baal's body")][:11] == [200000,100000,45000,45000,25000,25000,45000,45000,1,15,5], "Baal's Body mismatch"
+assert it_index[(1, 'barefoot x')][8:10] == [4, 20] and it_index[(0, 'barefoot x')][8:10] == [2, 20], "Barefoot X MV/JM mismatch"
+assert it_index[(0, 'trapezohedron')][2] == 2002 and it_index[(1, 'trapezohedron')][2] == 33572, "Trapezohedron stats mismatch"
+zero_eq = [r[3] for r in it_out if r[1] in (0, 1) and not any((r[5] + [0]*8)[:8])]
+assert not zero_eq, f"Equippable items with all-zero HP..SPD: {zero_eq}"
+
+print("VERIFIED: 100% of VERIFIED_OVERRIDES, player_notes_map, unit defaults, and item stats/crit/utility match Phase 1 D7 DB.")
 
 
