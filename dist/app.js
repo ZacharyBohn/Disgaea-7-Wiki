@@ -80,7 +80,7 @@ const DUAL_INNOCENTS=[
 {id:'pt',name:'Patient (DEF+RES)',stats:[3,5]},
 {id:'nr',name:'Nerd (SP+INT)',stats:[1,4]}
 ];
-const DB={e:null,i:null,cats:[],p:null,u:null};
+const DB={e:null,i:null,cats:[],p:null,u:null,s:null};
 async function loadData(key){
 if(DB[key])return DB[key];
 const r=await fetch('d/'+key+'.json');
@@ -137,6 +137,8 @@ maxBills:false,
 maxSlots:false,
 maxSeal:false,
 maxJuice:false,
+skill:'Normal Attack',
+skillPlus9:true,
 equipIds:[null,null,null,null], // references itemBuilds by id
 ev:[] // [{name,cost,type,on,fx}]
 },overrides||{});
@@ -162,6 +164,7 @@ showCombat:false,
 showApt:false,
 showRes:false,
 showCorr:false,
+showDmg:false,
 reorderEv:false,
 reorderProp:false,
 selSlot:-1, // 0..3 selected equipped slot on Character Build
@@ -434,13 +437,59 @@ dpPct,
 dmPct,
 dtPct,
 cdPct,
-critMult:1.5*(1+Math.min(200,cdPct)/100),
+critMult:Math.floor(150*Math.min(200,100+cdPct)/100)/100,
 extraHits,
 beltBoost,
 weaponBoost:effWeaponBoost,
 glassesBoost
 };
 return {u,finalStats,apts,combat,wRes,eRes,eqItems,slotDelta,uSlots,cSlots,stPct,corr};
+}
+const DMG_ENEMIES=[
+{label:'1 All Stats',stat:1},
+{label:'100M All Stats',stat:100000000},
+{label:'1B All Stats',stat:1000000000}
+];
+const SKILL_CATS=['Basic','Weapon','Spell','Unique','Humanoid','Monster'];
+function getSkillRow(name){
+const list=DB.s||[];
+if(!list.length)return ['Normal Attack','—',100,'','',0,'All Units'];
+return list.find(s=>s[0]===name)||list[0];
+}
+function calcDamagePreview(st,cb){
+const sk=getSkillRow(cb.skill||'Normal Attack');
+const fs=st.finalStats;
+const isSpecial=sk[5]>0;
+const plus9=isSpecial&&(cb.skillPlus9!==false);
+const modPct=Math.round(sk[2]*(plus9?1.45:1));
+let statLbl=sk[3]||'';
+let atkStat=fs[2];
+if(!statLbl){
+const wCat=(st.eqItems[0]&&st.eqItems[0].cat||'').toLowerCase();
+if(wCat.includes('fist')){statLbl='ATK/SPD';atkStat=Math.floor((fs[2]+fs[7])/2);}
+else if(wCat.includes('bow')){statLbl='ATK/HIT';atkStat=Math.floor((fs[2]+fs[6])/2);}
+else if(wCat.includes('gun')){statLbl='HIT/SPD';atkStat=Math.floor((fs[6]+fs[7])/2);}
+else if(isSpecial&&(wCat.includes('staff')||wCat.includes('magical'))){statLbl='INT';atkStat=fs[4];}
+else{statLbl='ATK';atkStat=fs[2];}
+}else if(statLbl==='ATK'){atkStat=fs[2];}
+else if(statLbl==='DEF'){atkStat=fs[3];}
+else if(statLbl==='INT'){atkStat=fs[4];}
+else if(statLbl==='RES'){atkStat=fs[5];}
+else if(statLbl==='HIT'){atkStat=fs[6];}
+else if(statLbl==='ATK/SPD'){atkStat=Math.floor((fs[2]+fs[7])/2);}
+else if(statLbl==='ATK/HIT'){atkStat=Math.floor((fs[2]+fs[6])/2);}
+else if(statLbl==='HIT/SPD'||statLbl==='SPD/HIT'){atkStat=Math.floor((fs[6]+fs[7])/2);}
+const totalAtkPwr=Math.min(21,Math.max(0.1,(100+st.corr.apPct)/100));
+const normCorr=Math.min(21,Math.max(0,(100+st.corr.dmPct)/100));
+const critCorr=Math.min(21,Math.max(0,((100+st.corr.dmPct)/100)*st.corr.critMult));
+const hits=(!isSpecial&&st.corr.extraHits>0)?(1+st.corr.extraHits):1;
+const rows=DMG_ENEMIES.map(en=>{
+const baseDmg=Math.max(0,Math.floor(Math.floor(atkStat*(modPct/100))*totalAtkPwr)-Math.floor(en.stat*0.5));
+const norm=Math.floor(baseDmg*normCorr);
+const crit=Math.floor(baseDmg*critCorr);
+return {label:en.label,stat:en.stat,norm,crit,normTotal:norm*hits,critTotal:crit*hits};
+});
+return {sk,isSpecial,plus9,modPct,statLbl,atkStat,hits,rows};
 }
 function hasActiveFilter(){
 if(S.tab==='e')return S.evFlt!=='all'||S.evSort!=='id'||!S.evAttainable;
@@ -560,7 +609,7 @@ qEl.placeholder='Search item properties, innate items...';
 ctx.innerHTML='';
 await renderProperties(main,meta,!resetMain);
 }else if(S.tab==='b'){
-await Promise.all([loadData('u'),loadData('e'),loadData('p'),loadData('i')]);
+await Promise.all([loadData('u'),loadData('e'),loadData('p'),loadData('i'),loadData('s')]);
 ctx.innerHTML=`<div class="subtabs">
 <button class="stab ${S.bSub==='c'?'active':''}" data-bsub="c">Character Build</button>
 <button class="stab ${S.bSub==='i'?'active':''}" data-bsub="i">Item Build</button>
@@ -980,6 +1029,45 @@ ${desc?`<div class="dr-sub"><span class="dr-desc">${esc(desc)}</span></div>`:''}
 }).join('')}
 </div>`:'<span class="muted">No evilities equipped yet. Tap "Equip Evilities" to add.</span>'}
 </div>
+${(()=>{
+const dmg=calcDamagePreview(st,cb);
+return `<div class="card">
+<button class="dmg-hdr" data-viewtog="showDmg">
+<span class="card-t">${S.showDmg?'▾':'▸'} Damage Preview</span>
+<span class="muted mono">${esc(dmg.sk[0])}${dmg.plus9?' +9':''}</span>
+</button>
+${S.showDmg?`
+<div class="dmg-skbar">
+<div style="min-width:0">
+<div style="font-weight:700;font-size:13px">${esc(dmg.sk[0])}${dmg.plus9?' <span class="t-gold">+9</span>':''}</div>
+<div class="muted mono" style="font-size:11px">${dmg.sk[1]!=='—'?`Grade ${dmg.sk[1]} · `:''}${dmg.modPct}% · ${dmg.statLbl}${dmg.sk[4]?' · '+esc(dmg.sk[4]):''}</div>
+</div>
+<div style="display:flex;align-items:center;gap:5px;flex:0 0 auto">
+${dmg.isSpecial?`<div class="seg-item">
+<div class="seg">
+<button class="seg-opt ${!dmg.plus9?'active':''}" data-cbset="skillPlus9" data-val="0">+0</button>
+<button class="seg-opt ${dmg.plus9?'active hi':''}" data-cbset="skillPlus9" data-val="1">+9</button>
+</div>
+</div>`:''}
+<button class="btn sm cyan" id="cb-pick-skill">Change</button>
+</div>
+</div>
+<div class="dmg-table">
+<div class="dmg-row hdr">
+<span>Enemy (0% Res)</span>
+<span style="text-align:right">Normal</span>
+<span style="text-align:right;color:var(--gold)">Crit (${st.corr.critMult.toFixed(2)}×)</span>
+</div>
+${dmg.rows.map(r=>`<div class="dmg-row">
+<span class="st-k">${r.label}</span>
+<span class="v mono ${r.norm===0?'zero':''}">${fmt(r.norm)}${dmg.hits>1&&r.norm>0?`<div class="muted" style="font-size:10px">×${dmg.hits}: ${fmt(r.normTotal)}</div>`:''}</span>
+<span class="v mono ${r.crit===0?'zero':'t-gold'}">${fmt(r.crit)}${dmg.hits>1&&r.crit>0?`<div class="muted" style="font-size:10px">×${dmg.hits}: ${fmt(r.critTotal)}</div>`:''}</span>
+</div>`).join('')}
+</div>
+<div class="src-line mono" style="margin-top:6px">${dmg.statLbl} ${fmt(dmg.atkStat)} · Skill ${dmg.modPct}% · AtkPwr +${st.corr.apPct}% · Dmg +${st.corr.dmPct}% · 0% Enemy Res</div>
+`:''}
+</div>`;
+})()}
 `;
 }
 function renderItemBuild(main){
@@ -1134,6 +1222,49 @@ ${list.map(u=>`<div class="drow" data-pick-unit="${esc(u[0])}">
 </div>
 </div>`;
 const inp=$('#m-unit-q');
+if(inp){inp.focus();inp.setSelectionRange(inp.value.length,inp.value.length);}
+return;
+}
+if(m.type==='skill'){
+const cb=getCharBuild();
+const uName=(cb.unit||'').toLowerCase();
+const q=(m.q||'').trim().toLowerCase();
+const flt=m.flt||'all';
+const list=(DB.s||[]).filter(s=>{
+if(flt==='unit'){
+if(s[5]===0)return true;
+if(!(s[6]||'').toLowerCase().includes(uName))return false;
+}else if(flt==='1'&&s[5]!==1)return false;
+else if(flt==='2'&&s[5]!==2)return false;
+else if(flt==='3'&&s[5]!==3)return false;
+else if(flt==='gen'&&s[5]!==4&&s[5]!==5)return false;
+if(q&&!(s[0]+' '+s[3]+' '+s[4]+' '+s[6]).toLowerCase().includes(q))return false;
+return true;
+});
+root.innerHTML=`<div class="modal-bg" data-close-modal="1">
+<div class="modal-sheet">
+<div class="modal-h"><h3>Select Skill</h3><button class="btn sm" data-close-modal="1">Close</button></div>
+<div class="modal-body">
+<div class="search-box" style="margin-bottom:7px"><input type="search" id="m-skill-q" placeholder="Search skill, stat, element, unit..." value="${esc(m.q||'')}"></div>
+<div class="fp-chips" style="margin-bottom:8px">
+${[['all','All'],['unit',esc(cb.unit)],['1','Weapon'],['2','Spells'],['3','Unique'],['gen','Generic']].map(([k,l])=>`<button class="chip ${flt===k?'active':''}" data-ms-flt="${k}">${l}</button>`).join('')}
+</div>
+<div class="dlist">
+${list.slice(0,120).map(s=>`<div class="drow ${cb.skill===s[0]?'sel':''}" data-pick-skill="${esc(s[0])}">
+<div class="dr-top">
+<span class="dr-name">${esc(s[0])}</span>
+<span class="t-gold mono">${s[1]!=='—'?s[1]+' · ':''}${s[2]}%</span>
+</div>
+<div class="dr-sub no-ico">
+<span class="dr-meta">${SKILL_CATS[s[5]]||'Skill'}${s[3]?' · '+esc(s[3]):''}${s[4]?' · '+esc(s[4]):''}</span>
+<span class="dr-stat muted">${esc((s[6]||'').slice(0,32))}</span>
+</div>
+</div>`).join('')}
+</div>
+</div>
+</div>
+</div>`;
+const inp=$('#m-skill-q');
 if(inp){inp.focus();inp.setSelectionRange(inp.value.length,inp.value.length);}
 return;
 }
@@ -1408,6 +1539,7 @@ S.tab='b';S.bSub='i';
 saveState();render(true,true);toast(`Loaded ${nb.name} in Item Build`);return;
 }
 if(t.id==='cb-pick-unit'){S.modal={type:'unit',q:'',flt:'all'};renderModal();return;}
+if(t.id==='cb-pick-skill'){S.modal={type:'skill',q:'',flt:'all'};renderModal();return;}
 if(t.dataset.cbset){const cb=getCharBuild();cb[t.dataset.cbset]=t.dataset.val==='1';saveState();render();return;}
 if(t.dataset.viewtog){S[t.dataset.viewtog]=!S[t.dataset.viewtog];render();return;}
 if(t.id==='cb-clear-slot-sel'){S.selSlot=-1;render();return;}
@@ -1494,12 +1626,19 @@ const ib=getItemBuild();ib.innType=e.target.value;saveState();render();
 });
 $('#modal-root').addEventListener('input',e=>{
 if(e.target.id==='m-unit-q'&&S.modal){S.modal.q=e.target.value;renderModal();}
+if(e.target.id==='m-skill-q'&&S.modal){S.modal.q=e.target.value;renderModal();}
 if(e.target.id==='m-reinc-q'&&S.modal){S.modal.q=e.target.value;renderModal();}
 });
 $('#modal-root').addEventListener('click',e=>{
 if(e.target.dataset.closeModal==='1'){S.modal=null;renderModal();return;}
 const t=e.target.closest('button,.drow');if(!t)return;
 if(t.dataset.muFlt){S.modal.flt=t.dataset.muFlt;renderModal();return;}
+if(t.dataset.msFlt){S.modal.flt=t.dataset.msFlt;renderModal();return;}
+if(t.dataset.pickSkill){
+const cb=getCharBuild();
+cb.skill=t.dataset.pickSkill;
+S.modal=null;saveState();renderModal();render();return;
+}
 if(t.dataset.pickUnit){
 const cb=getCharBuild();
 cb.unit=t.dataset.pickUnit;

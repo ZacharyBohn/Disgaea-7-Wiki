@@ -582,6 +582,48 @@ for r in rows[2:]:
     seen_u.add(key)
     units.append([nm, cls, 1 if is_rank6 else 0, base, apts, [mv, mov_type, jm, atk_r, thr, ctr, crt], w_res, e_res])
 
+# 4b. Damaging Skills -> d/s.json
+# Row: [name, grade, modPct, statType, attr, catCode, source]
+# catCode: 0=Basic, 1=Weapon, 2=Spell, 3=Unique, 4=Humanoid, 5=Monster
+GRADE_MOD = {
+    'G': 75, 'G+': 82, 'F': 89, 'F+': 96, 'E': 103, 'E+': 110,
+    'D': 117, 'D+': 124, 'C': 131, 'C+': 138, 'B': 145, 'B+': 152,
+    'A': 159, 'A+': 166, 'S': 173, 'S+': 180, 'SS': 187, 'SS+': 195,
+}
+EXACT_SKILL_MOD = {
+    'tera fire': 150, 'tera wind': 150, 'tera ice': 150, 'tera star': 150,
+    'plasma finisher': 161,
+    'ultimate rekka': 280,
+}
+SEC_MAP = {
+    'Unique Skills:': 3,
+    'Humanoid Skills:': 4,
+    'Monster Skills:': 5,
+    'Weapon Skills:': 1,
+    'Spells:': 2,
+}
+skills_out = [['Normal Attack', '—', 100, '', '', 0, 'All Units']]
+sk_sec = 3
+seen_sk = {'normal attack'}
+with open('/home/antigravity/disgaea7_data/raw/niantic_csv/special_attack_lists.csv', encoding='utf-8') as f:
+    for r in list(csv.reader(f))[1:]:
+        if not r: continue
+        nm = r[0].strip()
+        if not nm: continue
+        if nm in SEC_MAP:
+            sk_sec = SEC_MAP[nm]; continue
+        pwr = r[2].strip() if len(r) > 2 else ''
+        stat = r[3].strip() if len(r) > 3 else ''
+        attr = r[4].strip() if len(r) > 4 else ''
+        src = r[9].strip() if len(r) > 9 else ''
+        if attr.lower() == 'heal' or pwr not in GRADE_MOD: continue
+        if nm.lower() in seen_sk: continue
+        seen_sk.add(nm.lower())
+        mod = EXACT_SKILL_MOD.get(nm.lower(), GRADE_MOD[pwr])
+        if stat == '-': stat = ''
+        if attr == '-': attr = ''
+        skills_out.append([nm, pwr, mod, stat, attr, sk_sec, src])
+
 def save_min(name, obj):
     path = os.path.join(OUT, name)
     raw = json.dumps(obj, separators=(',', ':'), ensure_ascii=False).encode('utf-8')
@@ -598,11 +640,12 @@ for fn, data in [
     ('i.json', {'c': cats, 'i': it_out}),
     ('p.json', pr_out),
     ('u.json', units),
+    ('s.json', skills_out),
 ]:
     r, g = save_min(fn, data)
     t_raw += r; t_gz += g
 print(f"TOTAL DATA: {t_raw:,} bytes raw ({t_raw/1024:.1f} KB) | {t_gz:,} bytes gzip ({t_gz/1024:.1f} KB)")
-print(f"Counts: {len(ev_out)} evilities, {len(it_out)} items, {len(pr_out)} properties, {len(units)} units")
+print(f"Counts: {len(ev_out)} evilities, {len(it_out)} items, {len(pr_out)} properties, {len(units)} units, {len(skills_out)} skills")
 
 # 5. Build-time integrity verification: fail loudly if any hardcoded name/cost drifts from Phase 1 DB
 ev_index = {e[0].lower(): e for e in ev_out}

@@ -220,6 +220,28 @@ html,body{
 .st-d.neg{color:#FF6B81}
 .st-d.zero{color:var(--mut2)}
 
+/* Damage Preview collapsible table */
+.dmg-hdr{
+  width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;
+  background:transparent;border:0;padding:0;color:var(--txt);cursor:pointer;text-align:left;
+}
+.dmg-skbar{
+  display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;
+  margin-top:8px;padding:6px 8px;background:var(--bg);border:1px solid var(--sep);border-radius:var(--r);
+}
+.dmg-table{
+  background:var(--bg);border:1px solid var(--sep);border-radius:var(--r);
+  overflow:hidden;margin-top:6px;
+}
+.dmg-row{
+  display:grid;grid-template-columns:1.05fr 1fr 1fr;align-items:center;gap:6px;
+  padding:5px 9px;border-bottom:1px solid var(--sep);font-size:12.5px;
+}
+.dmg-row:last-child{border-bottom:0}
+.dmg-row.hdr{background:var(--surf2);font-size:11px;font-weight:700;color:var(--mut);padding:4px 9px}
+.dmg-row .v{font-weight:700;text-align:right}
+.dmg-row .v.zero{color:var(--mut2)}
+
 /* Secondary compact grids (Combat Info, Aptitudes, Resistances) */
 .sgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-top:6px}
 .sgrid.c3{grid-template-columns:repeat(3,1fr)}
