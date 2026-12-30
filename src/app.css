@@ -364,9 +364,17 @@ input[type=text],select{
   border-radius:6px 6px 0 0;display:flex;flex-direction:column;
   padding-bottom:env(safe-area-inset-bottom);
 }
+.modal-sheet.full{
+  height:100dvh;max-height:100dvh;border-radius:0;border:0;
+  padding-top:env(safe-area-inset-top);
+}
 .modal-h{
   display:flex;align-items:center;justify-content:space-between;gap:8px;
-  padding:9px 11px;border-bottom:1px solid var(--sep);
+  padding:9px 11px;border-bottom:1px solid var(--sep);flex:0 0 auto;
+}
+.modal-foot{
+  flex:0 0 auto;padding:8px 10px;border-top:1px solid var(--line);
+  background:var(--surf);display:flex;flex-direction:column;gap:6px;
 }
 .modal-h h3{margin:0;font-size:14px;font-weight:700}
 .modal-body{overflow-y:auto;-webkit-overflow-scrolling:touch;padding:8px 10px 12px;flex:1 1 auto}

@@ -618,13 +618,13 @@ if(S.bSub==='c'){
 const cb=getCharBuild();
 applyUnitDefaultEvilities(cb,false);
 title.textContent='Character Build';
-meta.textContent=cb.name;
+meta.textContent='';
 renderCharBuild(main);
 }else{
 const ib=getItemBuild();
 ensureItemInnateProp(ib);
 title.textContent='Item Build';
-meta.textContent=ib.name;
+meta.textContent='';
 renderItemBuild(main);
 }
 }
@@ -854,10 +854,8 @@ const selItem=(S.selSlot>=0&&S.selSlot<4)?st.eqItems[S.selSlot]:null;
 const selDelta=(S.selSlot>=0&&S.selSlot<4&&selItem)?st.slotDelta[S.selSlot]:null;
 main.innerHTML=`
 <div class="build-bar">
-<input type="text" id="cb-rename" class="build-name-in" value="${esc(cb.name)}" placeholder="Build name..." aria-label="Character build name">
-<button class="btn sm" id="cb-copy">Copy</button>
-<button class="btn sm" id="cb-load">Load</button>
-<button class="btn sm cyan" id="cb-new">New</button>
+<div class="build-bar-name"><div class="val">${esc(cb.name)}</div></div>
+<button class="btn sm pri" id="cb-edit-builds">Edit</button>
 </div>
 <div class="card">
 <div class="card-h">
@@ -1075,10 +1073,8 @@ const ib=getItemBuild();
 const st=calcItemBuildStats(ib);
 main.innerHTML=`
 <div class="build-bar">
-<input type="text" id="ib-rename" class="build-name-in" value="${esc(ib.name)}" placeholder="Item build name..." aria-label="Item build name">
-<button class="btn sm" id="ib-copy">Copy</button>
-<button class="btn sm" id="ib-load">Load</button>
-<button class="btn sm cyan" id="ib-new">New</button>
+<div class="build-bar-name"><div class="val">${esc(ib.name)}</div></div>
+<button class="btn sm pri" id="ib-edit-builds">Edit</button>
 </div>
 <div class="card">
 <div class="card-h">
@@ -1372,23 +1368,34 @@ return;
 if(m.type==='loadChar'||m.type==='loadItem'){
 const isC=m.type==='loadChar';
 const arr=isC?S.charBuilds:S.itemBuilds;
-const curId=isC?S.selCharId:S.selItemId;
+const cur=isC?getCharBuild():getItemBuild();
+const curId=cur.id;
+const k=isC?'c':'i';
 root.innerHTML=`<div class="modal-bg" data-close-modal="1">
-<div class="modal-sheet">
-<div class="modal-h"><h3>Load ${isC?'Character':'Item'} Build (${arr.length})</h3><button class="btn sm" data-close-modal="1">Close</button></div>
+<div class="modal-sheet full">
+<div class="modal-h"><h3>${isC?'Character':'Item'} Builds (${arr.length})</h3><button class="btn sm" data-close-modal="1">Done</button></div>
 <div class="modal-body">
 <div class="dlist">
-${arr.map(x=>`<div class="drow ${x.id===curId?'open':''}" data-load-build="${x.id}" data-load-kind="${isC?'c':'i'}">
+${arr.map(x=>`<div class="drow ${x.id===curId?'open':''}" data-load-build="${x.id}" data-load-kind="${k}">
 <div class="dr-top">
-<span class="dr-name">${esc(x.name)} ${x.id===curId?'<span class="t-grn">(Active)</span>':''}</span>
-${arr.length>1?`<button class="btn sm danger" data-del-build="${x.id}" data-load-kind="${isC?'c':'i'}">Delete</button>`:''}
+<span class="dr-name" data-bname="${x.id}">${esc(x.name)}${x.id===curId?' <span class="t-grn">(Selected)</span>':''}</span>
+${arr.length>1?`<button class="btn sm danger" data-del-build="${x.id}" data-load-kind="${k}">Delete</button>`:''}
 </div>
 <div class="dr-sub no-ico"><span class="dr-meta">${isC?`${esc(x.unit)} · Lv ${x.maxLv?'9999':'1'} · ${x.ev.length} Ev`:`${esc(x.baseName)} · Reinc #${x.reinc} · ${(x.props||[]).length} Props`}</span></div>
 </div>`).join('')}
 </div>
-<div class="row-acts" style="margin-top:10px">
-<button class="btn cyan" style="flex:1" id="m-export-json">Download JSON</button>
-<button class="btn gold" style="flex:1" id="m-import-json">Upload JSON</button>
+</div>
+<div class="modal-foot">
+<div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
+<span class="muted" style="font-size:11px;font-weight:700;text-transform:uppercase">Selected ${isC?'Character':'Item'} Build</span>
+<span class="muted mono" style="font-size:11px">${isC?esc(cur.unit):esc(cur.baseName)}</span>
+</div>
+<input type="text" id="m-build-rename" class="build-name-in" value="${esc(cur.name)}" placeholder="Build name..." aria-label="Selected build name">
+<div class="row-acts" style="margin-top:0">
+<button class="btn sm" style="flex:1" id="m-build-copy" data-load-kind="${k}">Copy</button>
+<button class="btn sm cyan" style="flex:1" id="m-build-new" data-load-kind="${k}">New</button>
+${arr.length>1?`<button class="btn sm danger" data-del-build="${curId}" data-load-kind="${k}">Delete</button>`:''}
+<button class="btn sm pri" style="flex:1" data-close-modal="1">Done</button>
 </div>
 </div>
 </div>
@@ -1563,18 +1570,7 @@ return;
 if(t.id==='cb-equip-ev'){S.reorderEv=false;S.equipTarget={type:'ev'};S.tab='e';render(true,true);return;}
 if(t.dataset.evRm!==undefined){const cb=getCharBuild();cb.ev.splice(+t.dataset.evRm,1);saveState();render();return;}
 if(t.dataset.evTog!==undefined){const cb=getCharBuild();const ev=cb.ev[+t.dataset.evTog];if(ev)ev.on=!ev.on;saveState();render();return;}
-if(t.id==='cb-copy'){
-const cur=getCharBuild();
-const nb=JSON.parse(JSON.stringify(cur));
-nb.id='ch_'+uid();nb.name=cur.name+' Copy';
-S.charBuilds.unshift(nb);S.selCharId=nb.id;S.reorderEv=false;saveState();render(true);toast(`Copied "${cur.name}"`);return;
-}
-if(t.id==='cb-load'){S.modal={type:'loadChar'};renderModal();return;}
-if(t.id==='cb-new'){
-const nb=makeDefaultCharBuild({name:'Male Warrior #'+(S.charBuilds.length+1)});
-applyUnitDefaultEvilities(nb,true);
-S.charBuilds.unshift(nb);S.selCharId=nb.id;S.selSlot=-1;S.reorderEv=false;saveState();render(true);toast('Created new Character Build');return;
-}
+if(t.id==='cb-edit-builds'){S.modal={type:'loadChar'};renderModal();return;}
 if(t.dataset.ibset){const ib=getItemBuild();ib[t.dataset.ibset]=t.dataset.val==='1';saveState();render();return;}
 if(t.id==='ib-select-item'){S.reorderProp=false;S.tab='i';render(true,true);return;}
 if(t.id==='ib-reorder-prop'){S.reorderProp=!S.reorderProp;render();return;}
@@ -1586,17 +1582,7 @@ return;
 if(t.id==='ib-equip-prop'){S.reorderProp=false;S.equipTarget={type:'prop'};S.tab='p';render(true,true);return;}
 if(t.dataset.ibRmprop!==undefined){const ib=getItemBuild();ib.props.splice(+t.dataset.ibRmprop,1);saveState();render();return;}
 if(t.id==='ib-reinc'){loadData('i').then(()=>{S.modal={type:'reinc',step:'choose'};renderModal();});return;}
-if(t.id==='ib-copy'){
-const cur=getItemBuild();
-const nb=JSON.parse(JSON.stringify(cur));
-nb.id='it_'+uid();nb.name=cur.name+' Copy';
-S.itemBuilds.unshift(nb);S.selItemId=nb.id;saveState();render(true);toast(`Copied "${cur.name}"`);return;
-}
-if(t.id==='ib-load'){S.modal={type:'loadItem'};renderModal();return;}
-if(t.id==='ib-new'){
-const nb=makeDefaultItemBuild({name:'Trapezohedron #'+(S.itemBuilds.length+1)});
-S.itemBuilds.unshift(nb);S.selItemId=nb.id;saveState();render(true);toast('Created new Item Build');return;
-}
+if(t.id==='ib-edit-builds'){S.modal={type:'loadItem'};renderModal();return;}
 return;
 }
 const row=e.target.closest('.drow[data-exp]');
@@ -1628,6 +1614,16 @@ $('#modal-root').addEventListener('input',e=>{
 if(e.target.id==='m-unit-q'&&S.modal){S.modal.q=e.target.value;renderModal();}
 if(e.target.id==='m-skill-q'&&S.modal){S.modal.q=e.target.value;renderModal();}
 if(e.target.id==='m-reinc-q'&&S.modal){S.modal.q=e.target.value;renderModal();}
+if(e.target.id==='m-build-rename'&&S.modal){
+const isC=S.modal.type==='loadChar';
+const cur=isC?getCharBuild():getItemBuild();
+cur.name=e.target.value||(isC?cur.unit:cur.baseName);
+saveState();
+const rowEl=$(`#modal-root [data-bname="${cur.id}"]`);
+if(rowEl)rowEl.innerHTML=`${esc(cur.name)} <span class="t-grn">(Selected)</span>`;
+const mainVal=$('#main .build-bar-name .val');
+if(mainVal)mainVal.textContent=cur.name;
+}
 });
 $('#modal-root').addEventListener('click',e=>{
 if(e.target.dataset.closeModal==='1'){S.modal=null;renderModal();return;}
@@ -1731,10 +1727,41 @@ const inp=$('#import-file');
 if(inp){inp.value='';inp.click();}
 return;
 }
+if(t.id==='m-build-copy'){
+const isC=t.dataset.loadKind==='c';
+if(isC){
+const cur=getCharBuild();
+const nb=JSON.parse(JSON.stringify(cur));
+nb.id='ch_'+uid();nb.name=cur.name+' Copy';
+S.charBuilds.unshift(nb);S.selCharId=nb.id;S.reorderEv=false;
+saveState();renderModal();render(true);toast(`Copied "${cur.name}"`);
+}else{
+const cur=getItemBuild();
+const nb=JSON.parse(JSON.stringify(cur));
+nb.id='it_'+uid();nb.name=cur.name+' Copy';
+S.itemBuilds.unshift(nb);S.selItemId=nb.id;
+saveState();renderModal();render(true);toast(`Copied "${cur.name}"`);
+}
+return;
+}
+if(t.id==='m-build-new'){
+const isC=t.dataset.loadKind==='c';
+if(isC){
+const nb=makeDefaultCharBuild({name:'Male Warrior #'+(S.charBuilds.length+1)});
+applyUnitDefaultEvilities(nb,true);
+S.charBuilds.unshift(nb);S.selCharId=nb.id;S.selSlot=-1;S.reorderEv=false;
+saveState();renderModal();render(true);toast('Created new Character Build');
+}else{
+const nb=makeDefaultItemBuild({name:'Trapezohedron #'+(S.itemBuilds.length+1)});
+S.itemBuilds.unshift(nb);S.selItemId=nb.id;
+saveState();renderModal();render(true);toast('Created new Item Build');
+}
+return;
+}
 if(t.dataset.loadBuild){
 const id=t.dataset.loadBuild,isC=t.dataset.loadKind==='c';
 if(isC){S.selCharId=id;S.selSlot=-1;}else{S.selItemId=id;}
-S.modal=null;saveState();renderModal();render(true);return;
+saveState();renderModal();render(true);return;
 }
 });
 $('#backup-btn').addEventListener('click',()=>{S.modal={type:'backup'};renderModal();});
