@@ -1,5 +1,5 @@
-const C='d7-wiki-v35';
-const ASSETS=['./','./index.html','./app.css','./app.js','./icons.webp','./item_icons.webp','./favicon.png','./manifest.webmanifest','./d/e.json','./d/i.json','./d/p.json','./d/u.json','./d/s.json'];
+const C='d7-wiki-v36';
+const ASSETS=['./','./index.html','./app.css','./app.js','./favicon.png','./manifest.webmanifest','./d/e.json','./d/i.json','./d/p.json','./d/u.json','./d/s.json',...Array.from({length:16},(_,i)=>`./icons/ev_${i}.webp`),...Array.from({length:16},(_,i)=>`./icons/it_${i}.webp`)];
 self.addEventListener('install',e=>{
   e.waitUntil(caches.open(C).then(c=>c.addAll(ASSETS)).then(()=>self.skipWaiting()));
 });

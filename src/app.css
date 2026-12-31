@@ -332,10 +332,8 @@ input[type=text],select{
 }
 .ic-btn.active{border-color:var(--gold);background:#251E0E;color:var(--gold)}
 .d7i{
-  display:inline-block;flex:0 0 auto;width:24px;height:24px;
-  background-image:url(icons.webp);background-size:400% 400%;background-repeat:no-repeat;
+  display:inline-block;flex:0 0 auto;width:24px;height:24px;object-fit:contain;
 }
-.d7it{background-image:url(item_icons.webp)}
 .ev-ico{width:22px;height:22px}
 .sm-ico{width:18px;height:18px}
 

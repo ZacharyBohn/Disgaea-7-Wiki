@@ -32,8 +32,9 @@ for fn, fn_min in [('index.html', min_html), ('app.css', min_css), ('app.js', mi
     m = fn_min(txt)
     open(os.path.join(DST, fn), 'w', encoding='utf-8').write(m)
 
-for asset in ('manifest.webmanifest', 'icons.webp', 'item_icons.webp', 'favicon.png', 'apple-touch-icon.png', 'icon-192.png'):
+for asset in ('manifest.webmanifest', 'favicon.png', 'apple-touch-icon.png', 'icon-192.png'):
     shutil.copy2(os.path.join(SRC, asset), os.path.join(DST, asset))
+shutil.copytree(os.path.join(SRC, 'icons'), os.path.join(DST, 'icons'), dirs_exist_ok=True)
 
 print("=== Production dist/ Bundle Sizes ===")
 tot_raw = tot_gz = 0

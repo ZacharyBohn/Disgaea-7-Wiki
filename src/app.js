@@ -32,7 +32,7 @@ const CAP_HPSP=99999999999;
 const CAP_ITEM_STAT=9999999;
 const CAP_ITEM_HPSP=999999999;
 
-// 16 HD Disgaea 7 Evility Category Icons (icons.webp 4x4)
+// 16 HD Disgaea 7 Evility Category Icons (icons/ev_0.webp .. ev_15.webp)
 const EV_CATS=[
   [0,'All'],[1,'Attack'],[2,'Defense'],[3,'Hit'],
   [4,'Evasion'],[5,'Stats'],[6,'HP'],[7,'SP'],
@@ -41,10 +41,10 @@ const EV_CATS=[
 ];
 function evIcon(catId,cls=''){
   const id=(catId>=0&&catId<=15)?catId:15;
-  return `<i class="d7i ${cls}" style="background-position:${((id%4)*33.3333).toFixed(4)}% ${(Math.floor(id/4)*33.3333).toFixed(4)}%" aria-hidden="true"></i>`;
+  return `<img class="d7i ${cls}" src="icons/ev_${id}.webp" alt="" decoding="async" aria-hidden="true">`;
 }
 
-// 16 HD Disgaea 7 Item Category Icons (item_icons.webp 4x4)
+// 16 HD Disgaea 7 Item Category Icons (icons/it_0.webp .. it_15.webp)
 const IT_CATS=[
   [-1,'All'],[0,'Fist'],[1,'Sword'],[2,'Spear'],[3,'Bow'],
   [4,'Gun'],[5,'Axe'],[6,'Staff'],[7,'ATK MW'],[8,'INT MW'],
@@ -75,7 +75,7 @@ function itemIcon(idOrCat,cls=''){
   const id=typeof idOrCat==='number'?idOrCat:itemCatId(idOrCat);
   if(id===-1)return evIcon(0,cls);
   if(id>=16)return evIcon(13,cls);
-  return `<i class="d7i d7it ${cls}" style="background-position:${((id%4)*33.3333).toFixed(4)}% ${(Math.floor(id/4)*33.3333).toFixed(4)}%" aria-hidden="true"></i>`;
+  return `<img class="d7i ${cls}" src="icons/it_${id}.webp" alt="" decoding="async" aria-hidden="true">`;
 }
 
 const DUAL_INNOCENTS=[

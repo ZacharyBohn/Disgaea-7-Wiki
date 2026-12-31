@@ -36,7 +36,7 @@ const EV_CATS=[
 ];
 function evIcon(catId,cls=''){
 const id=(catId>=0&&catId<=15)?catId:15;
-return `<i class="d7i ${cls}" style="background-position:${((id%4)*33.3333).toFixed(4)}% ${(Math.floor(id/4)*33.3333).toFixed(4)}%" aria-hidden="true"></i>`;
+return `<img class="d7i ${cls}" src="icons/ev_${id}.webp" alt="" decoding="async" aria-hidden="true">`;
 }
 const IT_CATS=[
 [-1,'All'],[0,'Fist'],[1,'Sword'],[2,'Spear'],[3,'Bow'],
@@ -68,7 +68,7 @@ function itemIcon(idOrCat,cls=''){
 const id=typeof idOrCat==='number'?idOrCat:itemCatId(idOrCat);
 if(id===-1)return evIcon(0,cls);
 if(id>=16)return evIcon(13,cls);
-return `<i class="d7i d7it ${cls}" style="background-position:${((id%4)*33.3333).toFixed(4)}% ${(Math.floor(id/4)*33.3333).toFixed(4)}%" aria-hidden="true"></i>`;
+return `<img class="d7i ${cls}" src="icons/it_${id}.webp" alt="" decoding="async" aria-hidden="true">`;
 }
 const DUAL_INNOCENTS=[
 {id:'all',name:'Even (All 8)',stats:[0,1,2,3,4,5,6,7]},
