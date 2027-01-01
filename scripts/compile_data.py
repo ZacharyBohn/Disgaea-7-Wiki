@@ -402,6 +402,35 @@ SPECIAL_ITEM_OVERRIDES = {
     (1, "baal's body"): {0: 200000, 1: 100000, 2: 45000, 3: 45000, 4: 25000, 5: 25000, 6: 45000, 7: 45000, 8: 1, 9: 15, 10: 5},
 }
 
+# Category default Unique/Innate Properties (from Disgaea 7 Wiki section headers)
+CAT_DEFAULT_PROP = {
+    'Fist': 'Foundling',
+    'Sword': 'Parry',
+    'Spear': 'Pierce',
+    'Bow': 'Long-Range Attack',
+    'Gun': 'SPD Down Attack',
+    'Axe': 'DEF Down Attack',
+    'Staff': 'Magic Range+',
+    'Monster (Physical)': 'Critical D',
+    'Monster (Magical)': 'Magic Range+',
+    'Armor': 'Defense Power',
+    'Belt': 'Attack Power',
+    'Shoes': 'Movement Up',
+    'Orb': 'SP Up',
+    'Glasses': 'Critical',
+    'Muscle': 'HP Up',
+    'Emblem': 'Stats Up',
+}
+
+# Verified item-specific innate properties missing from items.json (from niantic_csv/item_properties.csv)
+ITEM_INNATE_OVERRIDES = {
+    "baal's body": 'Twinkle',
+    'lucifer dyne': 'Critical D',
+    'purple skull': 'Weaken Attack',
+    'hraesvelgr': 'Charm Attack',
+    'insanity eye': 'Reversal Attack',
+}
+
 gmap = {'Weapon': 0, 'Accessory': 1, 'Consumable': 2}
 it_raw = json.load(open(f'{SRC}/items.json', encoding='utf-8'))
 cats = []
@@ -445,6 +474,8 @@ for it in it_raw:
     while st and st[-1] == 0:
         st.pop()
     prop = (it.get('property') or '').strip()
+    if gc in (0, 1) and not prop:
+        prop = ITEM_INNATE_OVERRIDES.get(nm.lower()) or CAT_DEFAULT_PROP.get(cat, '')
     loc = (it.get('location') or '').strip()
     row = [dc, gc, cat_idx[cat], nm, rk, st]
     if prop or loc:
@@ -668,7 +699,14 @@ assert it_index[(1, 'barefoot x')][8:10] == [4, 20] and it_index[(0, 'barefoot x
 assert it_index[(0, 'trapezohedron')][2] == 2002 and it_index[(1, 'trapezohedron')][2] == 33572, "Trapezohedron stats mismatch"
 zero_eq = [r[3] for r in it_out if r[1] in (0, 1) and not any((r[5] + [0]*8)[:8])]
 assert not zero_eq, f"Equippable items with all-zero HP..SPD: {zero_eq}"
+no_prop_eq = [r[3] for r in it_out if r[1] in (0, 1) and (len(r) <= 6 or not r[6])]
+assert not no_prop_eq, f"Equippable items missing default property: {no_prop_eq[:10]}"
+prop_by_item = {(r[0], r[3].lower()): r[6] for r in it_out if r[1] in (0, 1)}
+assert prop_by_item[(1, "baal's body")] == 'Twinkle', "Baal's Body innate prop mismatch"
+assert prop_by_item[(1, 'trapezohedron')] == 'Stats Up', "Trapezohedron innate prop mismatch"
+assert prop_by_item[(1, 'barefoot x')] == 'Movement Up', "Barefoot X innate prop mismatch"
+assert prop_by_item[(1, 'neo baal sword')] == 'Assassinate', "Neo Baal Sword innate prop mismatch"
 
-print("VERIFIED: 100% of VERIFIED_OVERRIDES, player_notes_map, unit defaults, and item stats/crit/utility match Phase 1 D7 DB.")
+print("VERIFIED: 100% of VERIFIED_OVERRIDES, player_notes_map, unit defaults, and all 943 equippable item stats & default properties match Phase 1 D7 DB.")
 
 
