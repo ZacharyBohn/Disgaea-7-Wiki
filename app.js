@@ -101,6 +101,13 @@ if(ib.mv!==mv||ib.jm!==jm||ib.crt!==crt||ib.rng!==rng||ib.ctr!==ctr||nb.some((v,
 ib.base=nb;ib.mv=mv;ib.jm=jm;ib.crt=crt;ib.rng=rng;ib.ctr=ctr;
 changed=true;
 }
+const inn=rec[6]||'';
+if(inn&&!ib.innateProp){
+ib.innateProp=inn;
+ib.props=ib.props||[];
+if(!ib.props.includes(inn))ib.props.unshift(inn);
+changed=true;
+}
 }
 if(changed)saveState();
 }
@@ -1149,7 +1156,7 @@ ${inh>0?`<span class="st-d mono">Inh ${fmt(inh)}</span>`:''}
 </div>
 <div class="card">
 <div class="card-h" style="margin-bottom:6px">
-<div class="card-t">Properties <span class="muted mono">${(ib.props||[]).length}/7</span></div>
+<div class="card-t">Properties <span class="muted mono">${ib.innateProp?'Default + ':''}${(ib.props||[]).filter(p=>p!==ib.innateProp).length}/7</span></div>
 <div style="display:flex;gap:5px;flex:0 0 auto">
 ${(ib.props||[]).length>1?`<button class="btn sm ${S.reorderProp?'grn':''}" id="ib-reorder-prop">${S.reorderProp?'Done':'Reorder'}</button>`:''}
 <button class="btn sm pri" id="ib-equip-prop">Equip Properties</button>
@@ -1338,7 +1345,7 @@ root.innerHTML=`<div class="modal-bg" data-close-modal="1">
 <div class="modal-sheet">
 <div class="modal-h"><h3>Select Properties to Keep</h3><button class="btn sm" data-close-modal="1">Cancel</button></div>
 <div class="modal-body">
-<div class="muted" style="margin-bottom:6px">Reincarnating into <b>${esc(target[3])}</b>${innate?` (Default: <span class="t-gold">${esc(innate)}</span>)`:''}. Pick non-default properties to carry over (max 7 total):</div>
+<div class="muted" style="margin-bottom:6px">Reincarnating into <b>${esc(target[3])}</b>${innate?` (Default: <span class="t-gold">${esc(innate)}</span>)`:''}. Pick non-default properties to carry over (max 7 + Default):</div>
 <div class="toggle-row" style="margin-bottom:10px">
 ${selectable.length?selectable.map(pn=>`<button class="tog ${keep.has(pn)?'on':''}" data-reinc-keep="${esc(pn)}">${keep.has(pn)?'✓ ':'○ '}${esc(pn)}</button>`).join(''):'<span class="muted">No custom properties to carry over.</span>'}
 </div>
@@ -1519,8 +1526,9 @@ const r=DB.p[+t.dataset.eqProp];
 const ib=getItemBuild();
 ib.props=ib.props||[];
 const idx=ib.props.indexOf(r[0]);
+const extraCnt=ib.props.filter(pn=>pn!==ib.innateProp).length;
 if(idx>=0){ib.props.splice(idx,1);toast(`Removed ${r[0]}`);}
-else if(ib.props.length>=7){toast('Max 7 properties on item');}
+else if(extraCnt>=7){toast('Max 7 properties (+ Default) on item');}
 else{ib.props.push(r[0]);toast(`Equipped ${r[0]} to ${ib.name}`);}
 saveState();render();return;
 }
@@ -1664,7 +1672,7 @@ if(t.dataset.reincTarget!==undefined){
 const ib=getItemBuild();
 S.modal.targetIdx=+t.dataset.reincTarget;
 S.modal.step='props';
-S.modal.keepProps=(ib.props||[]).filter(pn=>pn!==ib.innateProp).slice(0,6);
+S.modal.keepProps=(ib.props||[]).filter(pn=>pn!==ib.innateProp).slice(0,7);
 renderModal();return;
 }
 if(t.dataset.reincKeep){
@@ -1687,7 +1695,7 @@ ib.mv=st[8]||0;ib.jm=st[9]||0;ib.crt=st[10]||0;ib.rng=st[11]||0;ib.ctr=st[12]||0
 ib.innateProp=undefined;
 ib.props=(S.modal.keepProps||[]).slice(0,7);
 ensureItemInnateProp(ib);
-ib.props=ib.props.slice(0,7);
+ib.props=ib.props.slice(0,ib.innateProp?8:7);
 ib.reinc=(ib.reinc||0)+1;
 S.modal=null;saveState();renderModal();render();toast(`Reincarnated into ${target[3]} (#${ib.reinc})`);return;
 }
